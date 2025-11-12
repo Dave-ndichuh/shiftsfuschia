@@ -74,3 +74,16 @@ export type Certification = {
     documentUrl?: string;
 };
     
+export type Equipment = {
+    id: string;
+    agencyId: string;
+    name: string;
+    category: string;
+    serialNumber?: string;
+    purchaseDate?: string;
+    lastMaintenance?: string;
+    nextMaintenance?: string;
+    status: 'Available' | 'In Use' | 'Under Maintenance';
+};
+
+    

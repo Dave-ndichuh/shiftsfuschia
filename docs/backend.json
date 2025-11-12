@@ -339,6 +339,60 @@
         "issuingOrganization",
         "issueDate"
       ]
+    },
+    "Equipment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Equipment",
+      "type": "object",
+      "description": "Represents a piece of equipment, tool, or machinery owned by an agency.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Equipment entity."
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to the Agency that owns the equipment."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name or description of the equipment (e.g., 'Ford F-150 Truck')."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the equipment (e.g., 'Vehicle', 'Power Tool', 'Safety Gear')."
+        },
+        "serialNumber": {
+          "type": "string",
+          "description": "Unique serial number of the equipment (optional)."
+        },
+        "purchaseDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the equipment was purchased."
+        },
+        "lastMaintenance": {
+          "type": "string",
+          "format": "date",
+          "description": "The date of the last maintenance check."
+        },
+        "nextMaintenance": {
+          "type": "string",
+          "format": "date",
+          "description": "The date for the next scheduled maintenance."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the equipment (e.g., 'Available', 'In Use', 'Under Maintenance')."
+        }
+      },
+      "required": [
+        "id",
+        "agencyId",
+        "name",
+        "category",
+        "status"
+      ]
     }
   },
   "auth": {
@@ -484,8 +538,29 @@
             }
           ]
         }
+      },
+      {
+        "path": "/agencies/{agencyId}/equipment/{equipmentId}",
+        "definition": {
+          "entityName": "Equipment",
+          "schema": {
+            "$ref": "#/backend/entities/Equipment"
+          },
+          "description": "Stores equipment, tools, and machinery owned by an agency.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "equipmentId",
+              "description": "Unique identifier for the piece of equipment."
+            }
+          ]
+        }
       }
     ],
     "reasoning": "The Firestore data structure is designed to manage agencies, workers, clients, tasks, and timesheets, focusing on authorization independence, clarity, and scalability. We leverage path-based ownership and denormalization to achieve secure and efficient data access. This design enables atomic operations and simplifies security rules, adhering to DBAC principles (Database-Based Access Control).\\n\\n*   **Authorization Independence:** The `agencyId` is duplicated in `workers`, `clients`, `tasks`, `timesheets`, `feedback`, and `certifications` collections to avoid using `get()` calls in security rules. This ensures that authorization checks within these collections do not rely on parent document data, enabling atomic operations.\\n*   **Structural Segregation:** Each collection (`agencies`, `workers`, `clients`, `tasks`, `timesheets`, `feedback`, `certifications`) contains documents with homogeneous security needs, simplifying security rule management.\\n*   **Access Modeling:**\\n    *   The data structure uses path-based ownership for entities associated with an agency, `/agencies/{agencyId}/workers/{workerId}`.\\n    *   The `Task` object includes all the data needed for filtering related to `workerId`, `clientId`, and `agencyId`. This approach uses denormalization to ensure Authorization Independence.\\n    *   The `Timesheet` object includes `workerId`, `taskId`, and `agencyId`, it uses denormalization to ensure Authorization Independence.\\n*   **QAPs (Rules are not Filters):** Secure list operations are supported by segregating data based on agency ownership via path-based access. Security rules can efficiently validate `agencyId` to allow listing only resources belonging to the agency.\\n\\nThis structure supports the application's core features, including user authentication, scheduling, real-time communication, automated timesheets, and reporting, while maintaining a high standard of security and debuggability."
   }
 }
+    

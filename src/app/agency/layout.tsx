@@ -22,6 +22,7 @@ import {
   LogOut,
   HardHat,
   HeartHandshake,
+  Wrench,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -43,6 +44,11 @@ const menuItems = [
     href: '/agency/schedule',
     label: 'Task Scheduling',
     icon: CalendarDays,
+  },
+  {
+    href: '/agency/equipment',
+    label: 'Equipment',
+    icon: Wrench,
   },
   {
     href: '/agency/analytics',
@@ -125,3 +131,5 @@ export default function AgencyLayout({
     </SidebarProvider>
   );
 }
+
+    

@@ -107,5 +107,14 @@ service cloud.firestore {
     match /agencies/{agencyId}/certifications/{certificationId} {
         allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
     }
+
+    /**
+     * @description Equipment Subcollection
+     * - Agency owners can manage equipment within their own agency.
+     */
+    match /agencies/{agencyId}/equipment/{equipmentId} {
+        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+    }
   }
 }
+    
