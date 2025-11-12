@@ -1,4 +1,3 @@
-
 'use client';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,21 +7,28 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import { Client, Worker, Task } from '@/lib/types';
+import { collection, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { Client, Worker, Task, Equipment } from '@/lib/types';
 import { findBestWorkerForTask, WorkerMatch } from '@/ai/flows/match-worker-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Lightbulb, UserCheck } from 'lucide-react';
+import { Lightbulb, UserCheck, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { v4 as uuidv4 } from 'uuid';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function TaskSchedulingPage() {
     const firestore = useFirestore();
     const { user } = useUser();
+    const { toast } = useToast();
     const [taskDescription, setTaskDescription] = useState('');
     const [requiredSkills, setRequiredSkills] = useState('');
     const [selectedClientId, setSelectedClientId] = useState<string>('');
+    const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<string[]>([]);
     const [isFinding, setIsFinding] = useState(false);
     const [matches, setMatches] = useState<WorkerMatch[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -38,6 +44,16 @@ export default function TaskSchedulingPage() {
         return collection(firestore, 'agencies', user.uid, 'workers');
     }, [firestore, user]);
     const { data: workers } = useCollection<Worker>(workersCollection);
+    
+    const equipmentCollection = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return collection(firestore, 'agencies', user.uid, 'equipment');
+    }, [firestore, user]);
+    const { data: allEquipment } = useCollection<Equipment>(equipmentCollection);
+
+    const availableEquipment = useMemo(() => {
+        return allEquipment?.filter(e => e.status === 'Available') || [];
+    }, [allEquipment]);
 
     const handleFindMatch = async () => {
         if (!selectedClientId || !taskDescription || !workers) {
@@ -62,6 +78,56 @@ export default function TaskSchedulingPage() {
             setError(e.message || "An error occurred while finding matches.");
         } finally {
             setIsFinding(false);
+        }
+    };
+    
+    const handleAssignWorker = async (worker: Worker) => {
+        if (!firestore || !user) return;
+        
+        const batch = writeBatch(firestore);
+        const taskId = uuidv4();
+        const taskRef = doc(firestore, 'agencies', user.uid, 'tasks', taskId);
+
+        const newTask: Task = {
+            id: taskId,
+            agencyId: user.uid,
+            clientId: selectedClientId,
+            workerId: worker.id,
+            description: taskDescription,
+            requiredSkills: requiredSkills.split(',').map(s => s.trim()).filter(Boolean),
+            equipmentIds: selectedEquipmentIds,
+            status: 'scheduled',
+            startTime: new Date().toISOString(), // Placeholder
+            endTime: new Date().toISOString(),   // Placeholder
+        };
+        batch.set(taskRef, newTask);
+
+        // Update equipment status to 'In Use'
+        selectedEquipmentIds.forEach(eqId => {
+            const eqRef = doc(firestore, 'agencies', user.uid, 'equipment', eqId);
+            batch.update(eqRef, { status: 'In Use' });
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Task Assigned',
+                description: `${worker.firstName} ${worker.lastName} has been assigned to the task.`
+            });
+            // Reset form
+            setTaskDescription('');
+            setRequiredSkills('');
+            setSelectedClientId('');
+            setSelectedEquipmentIds([]);
+            setMatches([]);
+            setError(null);
+        } catch (e: any) {
+            console.error("Error assigning task:", e);
+            toast({
+                variant: 'destructive',
+                title: 'Assignment Failed',
+                description: e.message
+            });
         }
     };
 
@@ -107,6 +173,53 @@ export default function TaskSchedulingPage() {
                             value={requiredSkills}
                             onChange={(e) => setRequiredSkills(e.target.value)}
                         />
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Assign Equipment</Label>
+                         <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" role="combobox" className="w-full justify-between">
+                                    {selectedEquipmentIds.length > 0 ? `${selectedEquipmentIds.length} item(s) selected` : "Select equipment..."}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search equipment..." />
+                                    <CommandEmpty>No equipment found.</CommandEmpty>
+                                    <CommandGroup>
+                                        {availableEquipment.map(item => (
+                                            <CommandItem
+                                                key={item.id}
+                                                value={item.name}
+                                                onSelect={() => {
+                                                    setSelectedEquipmentIds(prev => 
+                                                        prev.includes(item.id) 
+                                                        ? prev.filter(id => id !== item.id) 
+                                                        : [...prev, item.id]
+                                                    )
+                                                }}
+                                            >
+                                                <Check className={cn("mr-2 h-4 w-4", selectedEquipmentIds.includes(item.id) ? "opacity-100" : "opacity-0")} />
+                                                {item.name}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            {selectedEquipmentIds.map(id => {
+                                const equipment = allEquipment?.find(e => e.id === id);
+                                return (
+                                    <Badge key={id} variant="secondary">
+                                        {equipment?.name}
+                                        <button onClick={() => setSelectedEquipmentIds(prev => prev.filter(eqId => eqId !== id))} className="ml-1 rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2">
+                                            <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                                        </button>
+                                    </Badge>
+                                );
+                            })}
+                        </div>
                     </div>
                     <Button onClick={handleFindMatch} disabled={isFinding}>
                         {isFinding ? 'Finding Match...' : 'Find Best Match'}
@@ -155,7 +268,7 @@ export default function TaskSchedulingPage() {
                                     <div className="text-right">
                                         <div className="font-bold text-lg text-primary">{Math.round(match.score * 100)}%</div>
                                         <div className="text-xs text-muted-foreground">Match Score</div>
-                                        <Button size="sm" className="mt-2">
+                                        <Button size="sm" className="mt-2" onClick={() => handleAssignWorker(match.worker)}>
                                             <UserCheck className="mr-2 h-4 w-4" /> Assign
                                         </Button>
                                     </div>

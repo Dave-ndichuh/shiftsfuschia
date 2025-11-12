@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Table,
   TableHeader,
@@ -30,29 +30,22 @@ import {
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, setDoc, doc } from 'firebase/firestore';
 import { Equipment } from '@/lib/types';
-import { PlusCircle, Wrench } from 'lucide-react';
+import { PlusCircle, Pencil } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Calendar as CalendarIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
 export default function EquipmentManagementPage() {
   const firestore = useFirestore();
   const { user } = useUser();
-  const [isAddEquipmentDialogOpen, setIsAddEquipmentDialogOpen] = useState(false);
-  const [newEquipment, setNewEquipment] = useState({
-    name: '',
-    category: '',
-    serialNumber: '',
-    status: 'Available' as Equipment['status'],
-  });
-  const [purchaseDate, setPurchaseDate] = useState<Date | undefined>();
-  const [lastMaintenance, setLastMaintenance] = useState<Date | undefined>();
-  const [nextMaintenance, setNextMaintenance] = useState<Date | undefined>();
+  const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [currentEquipment, setCurrentEquipment] = useState<Partial<Equipment>>({});
   
   const { toast } = useToast();
 
@@ -66,39 +59,75 @@ export default function EquipmentManagementPage() {
     isLoading,
     error,
   } = useCollection<Equipment>(equipmentCollection);
+  
+  useEffect(() => {
+    if (!isFormDialogOpen) {
+      // Reset form when dialog is closed
+      setCurrentEquipment({});
+      setIsEditing(false);
+    }
+  }, [isFormDialogOpen]);
 
-  const handleAddEquipment = async () => {
-    if (!equipmentCollection || !user) {
-      toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to add equipment.' });
+  const handleOpenDialog = (equipmentItem?: Equipment) => {
+    if (equipmentItem) {
+      setIsEditing(true);
+      setCurrentEquipment({
+        ...equipmentItem,
+      });
+    } else {
+      setIsEditing(false);
+      setCurrentEquipment({
+        status: 'Available',
+      });
+    }
+    setIsFormDialogOpen(true);
+  };
+  
+  const handleFormSubmit = async () => {
+    if (!equipmentCollection || !user || !currentEquipment.name) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Name is a required field.' });
       return;
     }
 
-    const equipmentId = uuidv4();
+    const equipmentId = isEditing ? currentEquipment.id! : uuidv4();
+    
     const equipmentData: Equipment = {
-      ...newEquipment,
       id: equipmentId,
       agencyId: user.uid,
-      purchaseDate: purchaseDate ? format(purchaseDate, 'yyyy-MM-dd') : undefined,
-      lastMaintenance: lastMaintenance ? format(lastMaintenance, 'yyyy-MM-dd') : undefined,
-      nextMaintenance: nextMaintenance ? format(nextMaintenance, 'yyyy-MM-dd') : undefined,
+      name: currentEquipment.name,
+      category: currentEquipment.category || '',
+      serialNumber: currentEquipment.serialNumber || '',
+      status: currentEquipment.status || 'Available',
+      purchaseDate: currentEquipment.purchaseDate,
+      lastMaintenance: currentEquipment.lastMaintenance,
+      nextMaintenance: currentEquipment.nextMaintenance,
     };
 
     try {
-      await setDoc(doc(equipmentCollection, equipmentId), equipmentData);
+      await setDoc(doc(equipmentCollection, equipmentId), equipmentData, { merge: isEditing });
       toast({
-        title: 'Equipment Added',
-        description: `${newEquipment.name} has been added to your inventory.`,
+        title: `Equipment ${isEditing ? 'Updated' : 'Added'}`,
+        description: `${equipmentData.name} has been successfully ${isEditing ? 'updated' : 'added'}.`,
       });
-      setIsAddEquipmentDialogOpen(false);
-      setNewEquipment({ name: '', category: '', serialNumber: '', status: 'Available' });
-      setPurchaseDate(undefined);
-      setLastMaintenance(undefined);
-      setNextMaintenance(undefined);
+      setIsFormDialogOpen(false);
     } catch (e: any) {
-      console.error('Error adding equipment:', e);
+      console.error('Error saving equipment:', e);
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
   };
+  
+  const handleDateChange = (field: keyof Equipment, date: Date | undefined) => {
+    if (date) {
+        setCurrentEquipment(prev => ({...prev, [field]: format(date, 'yyyy-MM-dd')}));
+    } else {
+        setCurrentEquipment(prev => ({...prev, [field]: undefined}));
+    }
+  };
+
+  const parseDate = (dateString: string | undefined): Date | undefined => {
+    if (!dateString) return undefined;
+    return parse(dateString, 'yyyy-MM-dd', new Date());
+  }
 
   const getStatusBadgeVariant = (status: Equipment['status']) => {
     switch (status) {
@@ -113,40 +142,39 @@ export default function EquipmentManagementPage() {
     }
   };
 
-
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold">Equipment Inventory</h2>
-        <Button onClick={() => setIsAddEquipmentDialogOpen(true)}>
+        <Button onClick={() => handleOpenDialog()}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add Equipment
         </Button>
       </div>
 
-      <Dialog open={isAddEquipmentDialogOpen} onOpenChange={setIsAddEquipmentDialogOpen}>
+      <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>
         <DialogContent className="sm:max-w-[525px]">
           <DialogHeader>
-            <DialogTitle>Add New Equipment</DialogTitle>
+            <DialogTitle>{isEditing ? 'Edit Equipment' : 'Add New Equipment'}</DialogTitle>
             <DialogDescription>
-              Enter the details for a new tool, vehicle, or piece of machinery.
+              {isEditing ? 'Update the details for this piece of equipment.' : 'Enter the details for a new tool, vehicle, or piece of machinery.'}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="name" className="text-right">Name</Label>
-              <Input id="name" value={newEquipment.name} onChange={(e) => setNewEquipment({ ...newEquipment, name: e.target.value })} className="col-span-3" placeholder="e.g., Heavy Duty Power Drill"/>
+              <Input id="name" value={currentEquipment.name || ''} onChange={(e) => setCurrentEquipment({ ...currentEquipment, name: e.target.value })} className="col-span-3" placeholder="e.g., Heavy Duty Power Drill"/>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="category" className="text-right">Category</Label>
-              <Input id="category" value={newEquipment.category} onChange={(e) => setNewEquipment({ ...newEquipment, category: e.target.value })} className="col-span-3" placeholder="e.g., Power Tool" />
+              <Input id="category" value={currentEquipment.category || ''} onChange={(e) => setCurrentEquipment({ ...currentEquipment, category: e.target.value })} className="col-span-3" placeholder="e.g., Power Tool" />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="serialNumber" className="text-right">Serial #</Label>
-              <Input id="serialNumber" value={newEquipment.serialNumber} onChange={(e) => setNewEquipment({ ...newEquipment, serialNumber: e.target.value })} className="col-span-3" />
+              <Input id="serialNumber" value={currentEquipment.serialNumber || ''} onChange={(e) => setCurrentEquipment({ ...currentEquipment, serialNumber: e.target.value })} className="col-span-3" />
             </div>
              <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="status" className="text-right">Status</Label>
-                <Select onValueChange={(value: Equipment['status']) => setNewEquipment({ ...newEquipment, status: value })} defaultValue={newEquipment.status}>
+                <Select onValueChange={(value: Equipment['status']) => setCurrentEquipment({ ...currentEquipment, status: value })} value={currentEquipment.status}>
                     <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Select status" />
                     </SelectTrigger>
@@ -161,42 +189,42 @@ export default function EquipmentManagementPage() {
               <Label className="text-right">Purchase Date</Label>
               <Popover>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !purchaseDate && "text-muted-foreground")}>
+                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !currentEquipment.purchaseDate && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {purchaseDate ? format(purchaseDate, "PPP") : <span>Pick a date</span>}
+                        {currentEquipment.purchaseDate ? format(parseDate(currentEquipment.purchaseDate)!, "PPP") : <span>Pick a date</span>}
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={purchaseDate} onSelect={setPurchaseDate} /></PopoverContent>
+                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={parseDate(currentEquipment.purchaseDate)} onSelect={(d) => handleDateChange('purchaseDate', d)} /></PopoverContent>
               </Popover>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label className="text-right">Last Maintenance</Label>
               <Popover>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !lastMaintenance && "text-muted-foreground")}>
+                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !currentEquipment.lastMaintenance && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {lastMaintenance ? format(lastMaintenance, "PPP") : <span>Pick a date</span>}
+                        {currentEquipment.lastMaintenance ? format(parseDate(currentEquipment.lastMaintenance)!, "PPP") : <span>Pick a date</span>}
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={lastMaintenance} onSelect={setLastMaintenance} /></PopoverContent>
+                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={parseDate(currentEquipment.lastMaintenance)} onSelect={(d) => handleDateChange('lastMaintenance', d)} /></PopoverContent>
               </Popover>
             </div>
              <div className="grid grid-cols-4 items-center gap-4">
               <Label className="text-right">Next Maintenance</Label>
               <Popover>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !nextMaintenance && "text-muted-foreground")}>
+                    <Button variant="outline" className={cn("w-full col-span-3 justify-start text-left font-normal", !currentEquipment.nextMaintenance && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {nextMaintenance ? format(nextMaintenance, "PPP") : <span>Pick a date</span>}
+                        {currentEquipment.nextMaintenance ? format(parseDate(currentEquipment.nextMaintenance)!, "PPP") : <span>Pick a date</span>}
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={nextMaintenance} onSelect={setNextMaintenance} /></PopoverContent>
+                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={parseDate(currentEquipment.nextMaintenance)} onSelect={(d) => handleDateChange('nextMaintenance', d)} /></PopoverContent>
               </Popover>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddEquipmentDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddEquipment}>Add Equipment</Button>
+            <Button variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleFormSubmit}>{isEditing ? 'Update Equipment' : 'Add Equipment'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -223,8 +251,8 @@ export default function EquipmentManagementPage() {
                 <TableCell><Badge variant={getStatusBadgeVariant(item.status)}>{item.status}</Badge></TableCell>
                 <TableCell>{item.nextMaintenance ? format(new Date(item.nextMaintenance), 'PPP') : 'N/A'}</TableCell>
                 <TableCell>
-                  <Button variant="outline" size="sm">
-                    <Wrench className="mr-2 h-4 w-4" /> View Details
+                  <Button variant="outline" size="sm" onClick={() => handleOpenDialog(item)}>
+                    <Pencil className="mr-2 h-4 w-4" /> Edit
                   </Button>
                 </TableCell>
               </TableRow>
@@ -236,4 +264,3 @@ export default function EquipmentManagementPage() {
     </div>
   );
 }
-    

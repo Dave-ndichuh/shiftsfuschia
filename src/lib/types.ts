@@ -39,6 +39,7 @@ export type Task = {
     endTime: string;
     status: 'scheduled' | 'in progress' | 'completed';
     requiredSkills?: string[];
+    equipmentIds?: string[];
 };
 
 export type Timesheet = {
@@ -85,5 +86,3 @@ export type Equipment = {
     nextMaintenance?: string;
     status: 'Available' | 'In Use' | 'Under Maintenance';
 };
-
-    
