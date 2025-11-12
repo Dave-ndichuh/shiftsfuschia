@@ -6,6 +6,10 @@ export type Agency = {
     email: string;
     phone?: string;
     address?: string;
+    ownerFirstName?: string;
+    ownerLastName?: string;
+    website?: string;
+    industry?: string;
 };
 
 export type Worker = {
