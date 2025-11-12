@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { Briefcase, Twitter, Linkedin, Facebook } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
@@ -8,8 +9,8 @@ const footerLinks = [
     links: [
       { label: "Features", href: "#features" },
       { label: "How it Works", href: "#how-it-works" },
-      { label: "Pricing", href: "#" },
-      { label: "Sign Up", href: "#" },
+      { label: "Pricing", href: "#pricing" },
+      { label: "Sign Up", href: "/signup" },
     ],
   },
   {
