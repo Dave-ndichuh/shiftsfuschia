@@ -50,3 +50,15 @@ export type Timesheet = {
     approved: boolean;
 };
     
+export type Feedback = {
+    id: string;
+    agencyId: string;
+    clientId: string;
+    workerId: string;
+    taskId: string;
+    rating: number;
+    review?: string;
+    createdAt: string;
+};
+
+    

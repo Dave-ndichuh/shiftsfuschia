@@ -77,5 +77,21 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
       allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
+
+    /**
+     * @description Feedback Subcollection
+     * - Clients can create feedback for their own tasks.
+     * - Agencies can read all feedback within their agency.
+     */
+    match /agencies/{agencyId}/feedback/{feedbackId} {
+        allow read, list: if isSignedIn() && request.auth.uid == agencyId;
+        // A client can only create feedback if they are the client on the task.
+        allow create: if isSignedIn() && request.resource.data.clientId == request.auth.uid
+                    && request.resource.data.agencyId == agencyId;
+        // Only agencies can update/delete for moderation.
+        allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
+    }
   }
 }
+
+    

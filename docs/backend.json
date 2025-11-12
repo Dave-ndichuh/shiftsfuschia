@@ -165,11 +165,11 @@
           "description": "Status of the task (e.g., scheduled, in progress, completed)."
         },
         "requiredSkills": {
-            "type": "array",
-            "description": "Skills required to perform the task.",
-            "items": {
-              "type": "string"
-            }
+          "type": "array",
+          "description": "Skills required to perform the task.",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -232,6 +232,58 @@
         "endTime",
         "hoursWorked",
         "approved"
+      ]
+    },
+    "Feedback": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Feedback",
+      "type": "object",
+      "description": "Represents feedback provided by a client for a worker's completed task.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Feedback entity."
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reference to Client who gave the feedback."
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to Worker who received the feedback."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Reference to the Task the feedback is for."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating from 1 to 5.",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "review": {
+          "type": "string",
+          "description": "Optional text review."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the feedback was created."
+        }
+      },
+      "required": [
+        "id",
+        "agencyId",
+        "clientId",
+        "workerId",
+        "taskId",
+        "rating",
+        "createdAt"
       ]
     }
   },
@@ -338,8 +390,29 @@
             }
           ]
         }
+      },
+      {
+        "path": "/agencies/{agencyId}/feedback/{feedbackId}",
+        "definition": {
+          "entityName": "Feedback",
+          "schema": {
+            "$ref": "#/backend/entities/Feedback"
+          },
+          "description": "Stores feedback associated with an agency, a client, a worker and a task. Includes denormalized 'agencyId', 'clientId', 'workerId', and 'taskId' for authorization independence.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "feedbackId",
+              "description": "Unique identifier for the feedback."
+            }
+          ]
+        }
       }
     ],
     "reasoning": "The Firestore data structure is designed to manage agencies, workers, clients, tasks, and timesheets, focusing on authorization independence, clarity, and scalability. We leverage path-based ownership and denormalization to achieve secure and efficient data access. This design enables atomic operations and simplifies security rules, adhering to DBAC principles (Database-Based Access Control).\\n\\n*   **Authorization Independence:** The `agencyId` is duplicated in `workers`, `clients`, `tasks`, and `timesheets` collections to avoid using `get()` calls in security rules. This ensures that authorization checks within these collections do not rely on parent document data, enabling atomic operations.\\n*   **Structural Segregation:** Each collection (`agencies`, `workers`, `clients`, `tasks`, `timesheets`) contains documents with homogeneous security needs, simplifying security rule management.\\n*   **Access Modeling:**\\n    *   The data structure uses path-based ownership for entities associated with an agency, `/agencies/{agencyId}/workers/{workerId}`.\\n    *   The `Task` object includes all the data needed for filtering related to `workerId`, `clientId`, and `agencyId`. This approach uses denormalization to ensure Authorization Independence.\\n    *   The `Timesheet` object includes `workerId`, `taskId`, and `agencyId`, it uses denormalization to ensure Authorization Independence.\\n*   **QAPs (Rules are not Filters):** Secure list operations are supported by segregating data based on agency ownership via path-based access. Security rules can efficiently validate `agencyId` to allow listing only resources belonging to the agency.\\n\\nThis structure supports the application's core features, including user authentication, scheduling, real-time communication, automated timesheets, and reporting, while maintaining a high standard of security and debuggability."
   }
 }
+    
