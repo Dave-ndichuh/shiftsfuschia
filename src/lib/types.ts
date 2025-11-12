@@ -93,6 +93,9 @@ export type Invoice = {
     agencyId: string;
     clientId: string;
     timesheetIds: string[];
+    workerEarnings: number;
+    platformCommission: number;
+    transactionFee: number;
     totalAmount: number;
     status: 'Draft' | 'Sent' | 'Paid';
     issueDate: string;

@@ -273,6 +273,18 @@
             "type": "string"
           }
         },
+        "workerEarnings": {
+          "type": "number",
+          "description": "Subtotal for the worker's earnings."
+        },
+        "platformCommission": {
+          "type": "number",
+          "description": "Commission fee for the platform."
+        },
+        "transactionFee": {
+          "type": "number",
+          "description": "Fee for processing the payment."
+        },
         "totalAmount": {
           "type": "number",
           "description": "The total financial amount of the invoice."
@@ -302,6 +314,9 @@
         "agencyId",
         "clientId",
         "timesheetIds",
+        "workerEarnings",
+        "platformCommission",
+        "transactionFee",
         "totalAmount",
         "status",
         "issueDate",

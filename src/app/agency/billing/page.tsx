@@ -26,6 +26,10 @@ import { format, add } from 'date-fns';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+
+const PLATFORM_COMMISSION_RATE = 0.10; // 10%
+const TRANSACTION_FEE_RATE = 0.025; // 2.5%
 
 export default function BillingPage() {
   const firestore = useFirestore();
@@ -64,13 +68,35 @@ export default function BillingPage() {
   const uninvoicedTimesheets = useMemo(() => {
     if (!allTimesheets || !selectedClientId || !tasks) return [];
     
-    // Get all task IDs for the selected client
     const clientTaskIds = tasks.filter(t => t.clientId === selectedClientId).map(t => t.id);
 
     return allTimesheets.filter(ts => 
       clientTaskIds.includes(ts.taskId) && !ts.invoiced
     );
   }, [allTimesheets, selectedClientId, tasks]);
+  
+  const invoicePreview = useMemo(() => {
+    if (selectedTimesheetIds.length === 0 || !workers) {
+      return { workerEarnings: 0, platformCommission: 0, transactionFee: 0, totalAmount: 0 };
+    }
+    
+    const timesheetsToInvoice = uninvoicedTimesheets.filter(ts => selectedTimesheetIds.includes(ts.id));
+
+    let workerEarnings = 0;
+    for (const ts of timesheetsToInvoice) {
+      const worker = workers.find(w => w.id === ts.workerId);
+      if (worker && worker.hourlyRate) {
+        workerEarnings += ts.hoursWorked * worker.hourlyRate;
+      }
+    }
+
+    const platformCommission = workerEarnings * PLATFORM_COMMISSION_RATE;
+    const transactionFee = workerEarnings * TRANSACTION_FEE_RATE;
+    const totalAmount = workerEarnings + platformCommission + transactionFee;
+
+    return { workerEarnings, platformCommission, transactionFee, totalAmount };
+  }, [selectedTimesheetIds, uninvoicedTimesheets, workers]);
+
 
   const handleGenerateInvoice = async () => {
     if (!firestore || !user || !selectedClientId || selectedTimesheetIds.length === 0) {
@@ -83,19 +109,13 @@ export default function BillingPage() {
     }
 
     const batch = writeBatch(firestore);
-    let totalAmount = 0;
-
-    const timesheetsToInvoice = allTimesheets.filter(ts => selectedTimesheetIds.includes(ts.id));
+    const { workerEarnings, platformCommission, transactionFee, totalAmount } = invoicePreview;
     
-    for (const ts of timesheetsToInvoice) {
-      const worker = workers?.find(w => w.id === ts.workerId);
-      if (worker && worker.hourlyRate) {
-        totalAmount += ts.hoursWorked * worker.hourlyRate;
-      }
-      
-      const tsRef = doc(firestore, 'agencies', user.uid, 'timesheets', ts.id);
-      batch.update(tsRef, { invoiced: true });
-    }
+    // Mark timesheets as invoiced
+    selectedTimesheetIds.forEach(tsId => {
+       const tsRef = doc(firestore, 'agencies', user.uid, 'timesheets', tsId);
+       batch.update(tsRef, { invoiced: true });
+    });
 
     const invoiceId = uuidv4();
     const invoiceRef = doc(firestore, 'agencies', user.uid, 'invoices', invoiceId);
@@ -108,6 +128,9 @@ export default function BillingPage() {
       agencyId: user.uid,
       clientId: selectedClientId,
       timesheetIds: selectedTimesheetIds,
+      workerEarnings: parseFloat(workerEarnings.toFixed(2)),
+      platformCommission: parseFloat(platformCommission.toFixed(2)),
+      transactionFee: parseFloat(transactionFee.toFixed(2)),
       totalAmount: parseFloat(totalAmount.toFixed(2)),
       status: 'Draft',
       issueDate: format(issueDate, 'yyyy-MM-dd'),
@@ -119,7 +142,7 @@ export default function BillingPage() {
       await batch.commit();
       toast({
         title: 'Invoice Generated',
-        description: `Draft invoice #${invoiceId.substring(0,6)} created for ${clients.find(c => c.id === selectedClientId)?.name}.`,
+        description: `Draft invoice #${invoiceId.substring(0,6)} created for ${clients?.find(c => c.id === selectedClientId)?.name}.`,
       });
       setSelectedTimesheetIds([]);
     } catch (error: any) {
@@ -136,18 +159,6 @@ export default function BillingPage() {
     const worker = workers?.find(w => w.id === workerId);
     return worker ? `${worker.firstName} ${worker.lastName}` : 'Unknown Worker';
   };
-
-  const selectedTotal = useMemo(() => {
-    let total = 0;
-    const selected = uninvoicedTimesheets.filter(ts => selectedTimesheetIds.includes(ts.id));
-    for (const ts of selected) {
-        const worker = workers?.find(w => w.id === ts.workerId);
-        if(worker?.hourlyRate) {
-            total += ts.hoursWorked * worker.hourlyRate;
-        }
-    }
-    return total;
-  }, [selectedTimesheetIds, uninvoicedTimesheets, workers]);
 
   return (
     <div className="grid gap-8 md:grid-cols-3">
@@ -173,6 +184,7 @@ export default function BillingPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Uninvoiced Timesheets</CardTitle>
+                  <CardDescription>Select timesheets to include in the invoice.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Table>
@@ -201,16 +213,14 @@ export default function BillingPage() {
                          const worker = workers?.find(w => w.id === ts.workerId);
                          const amount = worker?.hourlyRate ? ts.hoursWorked * worker.hourlyRate : 0;
                          return (
-                            <TableRow key={ts.id}>
+                            <TableRow key={ts.id} data-state={selectedTimesheetIds.includes(ts.id) && "selected"}>
                                 <TableCell>
                                     <Checkbox
                                         checked={selectedTimesheetIds.includes(ts.id)}
                                         onCheckedChange={(checked) => {
-                                            if (checked) {
-                                                setSelectedTimesheetIds([...selectedTimesheetIds, ts.id]);
-                                            } else {
-                                                setSelectedTimesheetIds(selectedTimesheetIds.filter(id => id !== ts.id));
-                                            }
+                                            setSelectedTimesheetIds(prev => 
+                                                checked ? [...prev, ts.id] : prev.filter(id => id !== ts.id)
+                                            );
                                         }}
                                     />
                                 </TableCell>
@@ -229,12 +239,31 @@ export default function BillingPage() {
                   </Table>
                 </CardContent>
                  {selectedTimesheetIds.length > 0 && (
-                    <CardFooter className="flex justify-between items-center">
-                        <div className="text-lg font-semibold">
-                            Total: ${selectedTotal.toFixed(2)}
+                    <CardFooter className="flex-col items-stretch gap-4">
+                        <div className="p-4 rounded-lg border bg-muted/50 space-y-2">
+                           <h4 className="font-semibold">Invoice Preview</h4>
+                           <Separator />
+                            <div className="flex justify-between text-sm">
+                                <span>Worker Earnings</span>
+                                <span>${invoicePreview.workerEarnings.toFixed(2)}</span>
+                            </div>
+                             <div className="flex justify-between text-sm text-muted-foreground">
+                                <span>Platform Commission ({(PLATFORM_COMMISSION_RATE * 100).toFixed(0)}%)</span>
+                                <span>${invoicePreview.platformCommission.toFixed(2)}</span>
+                            </div>
+                             <div className="flex justify-between text-sm text-muted-foreground">
+                                <span>Transaction Fee ({(TRANSACTION_FEE_RATE * 100).toFixed(1)}%)</span>
+                                <span>${invoicePreview.transactionFee.toFixed(2)}</span>
+                            </div>
+                            <Separator />
+                             <div className="flex justify-between font-semibold text-lg">
+                                <span>Total Invoice</span>
+                                <span>${invoicePreview.totalAmount.toFixed(2)}</span>
+                            </div>
                         </div>
-                        <Button onClick={handleGenerateInvoice}>
-                            Generate Invoice
+
+                        <Button onClick={handleGenerateInvoice} className="w-full">
+                            Generate Invoice for ${invoicePreview.totalAmount.toFixed(2)}
                         </Button>
                     </CardFooter>
                  )}
@@ -254,7 +283,7 @@ export default function BillingPage() {
             {invoices && invoices.length > 0 ? invoices.sort((a,b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime()).map(invoice => (
                  <div key={invoice.id} className="flex justify-between items-center p-3 rounded-lg border">
                     <div>
-                        <p className="font-semibold text-sm">#{invoice.id.substring(0, 6)} - {clients.find(c => c.id === invoice.clientId)?.name}</p>
+                        <p className="font-semibold text-sm">#{invoice.id.substring(0, 6)} - {clients?.find(c => c.id === invoice.clientId)?.name}</p>
                         <p className="text-xs text-muted-foreground">Due: {format(new Date(invoice.dueDate), 'PPP')}</p>
                     </div>
                      <div className="text-right">
