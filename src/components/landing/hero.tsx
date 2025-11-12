@@ -2,22 +2,13 @@
 
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, PlayCircle } from "lucide-react";
+import { ArrowRight, Calendar } from "lucide-react";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 
 export function Hero() {
   const heroImage = PlaceHolderImages.find((img) => img.id === "hero-image");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const router = useRouter();
 
   return (
@@ -41,28 +32,9 @@ export function Hero() {
               <Button size="lg" variant="accent" onClick={() => router.push('/signup')}>
                 Get Started for Free <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
-               <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                    <Button size="lg" variant="outline">
-                        <PlayCircle className="mr-2 h-5 w-5" /> Watch a Demo
-                    </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-4xl p-0">
-                    <DialogHeader className="p-6 pb-0">
-                        <DialogTitle>Active Shifts Platform Demo</DialogTitle>
-                    </DialogHeader>
-                    <div className="aspect-video">
-                        <iframe 
-                            className="w-full h-full"
-                            src="https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1" 
-                            title="YouTube video player" 
-                            frameBorder="0" 
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-                            allowFullScreen>
-                        </iframe>
-                    </div>
-                </DialogContent>
-            </Dialog>
+               <Button size="lg" variant="outline" onClick={() => router.push('#contact')}>
+                  <Calendar className="mr-2 h-5 w-5" /> Book a Demo
+              </Button>
             </div>
           </div>
           <div className="relative">

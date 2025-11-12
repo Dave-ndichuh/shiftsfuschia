@@ -18,7 +18,7 @@ const footerLinks = [
     links: [
       { label: "About Us", href: "#" },
       { label: "Careers", href: "#" },
-      { label: "Contact", href: "#" },
+      { label: "Contact", href: "#contact" },
     ],
   },
   {

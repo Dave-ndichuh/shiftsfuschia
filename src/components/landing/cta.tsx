@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 
 
-export function Cta() {
+export function Contact() {
   const router = useRouter();
   return (
-    <section id="cta" className="py-20 sm:py-32">
+    <section id="contact" className="py-20 sm:py-32">
       <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-2xl bg-primary/5 px-6 py-16 shadow-lg dark:bg-primary/10 sm:px-12 md:px-20">
             <div
@@ -19,10 +19,10 @@ export function Cta() {
               Ready to streamline your workforce?
             </h2>
             <p className="mt-4 text-lg text-muted-foreground">
-              Join Active Shifts today and experience the future of workforce management. Get started for free, no credit card required.
+             Have questions or want a personalized demo? Get in touch with our team today.
             </p>
             <Button size="lg" className="mt-8" variant="accent" onClick={() => router.push('/signup')}>
-              Get Started for Free
+              Contact Us
             </Button>
           </div>
         </div>
