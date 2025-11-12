@@ -1,8 +1,7 @@
 {
   "functions": {
-    "src/ai/flows/**/*.ts": {
-      "maxDuration": 120,
-      "includeFiles": "src/ai/flows/**"
+    "src/app/api/genkit/**": {
+      "maxDuration": 120
     }
   }
 }
