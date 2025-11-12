@@ -2,6 +2,7 @@ import { Header } from "@/components/landing/header";
 import { Hero } from "@/components/landing/hero";
 import { Pillars } from "@/components/landing/pillars";
 import { Agencies } from "@/components/landing/agencies";
+import { Workers } from "@/components/landing/workers";
 import { Features } from "@/components/landing/features";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Testimonials } from "@/components/landing/testimonials";
@@ -16,6 +17,7 @@ export default function Home() {
         <Hero />
         <Pillars />
         <Agencies />
+        <Workers />
         <Features />
         <HowItWorks />
         <Testimonials />

@@ -13,6 +13,12 @@
       "imageHint": "agency office"
     },
     {
+      "id": "workers-image",
+      "description": "A worker checking their phone for job notifications.",
+      "imageUrl": "https://images.unsplash.com/photo-1589156280159-27698a70f29e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx3b3JrZXIlMjBwaG9uZXxlbnwwfHx8fDE3NjM4MzQyNDN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "worker phone"
+    },
+    {
       "id": "feature-scheduling",
       "description": "A digital calendar interface showing scheduled shifts.",
       "imageUrl": "https://images.unsplash.com/photo-1642359085898-d9fde39507c9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYWxlbmRhciUyMHNjaGVkdWxlfGVufDB8fHx8MTc2Mjg3NjU2OXww&ixlib=rb-4.1.0&q=80&w=1080",
