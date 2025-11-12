@@ -10,11 +10,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth, initiateEmailSignIn } from '@/firebase';
+import { useAuth } from '@/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, useEffect } from 'react';
 import { useUser } from '@/firebase';
+import { signInWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -22,19 +24,38 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
   const router = useRouter();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
 
   useEffect(() => {
-    if (user) {
-      router.replace('/dashboard');
-    }
-  }, [user, router]);
+    if (user && !isUserLoading) {
+       // Check for metadata might not be immediately available
+      const creationTime = user.metadata.creationTime;
+      const lastSignInTime = user.metadata.lastSignInTime;
 
-  const handleLogin = (e: FormEvent) => {
+      if (creationTime === lastSignInTime) {
+        router.replace('/reset-password');
+      } else {
+        router.replace('/dashboard');
+      }
+    }
+  }, [user, isUserLoading, router]);
+
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    initiateEmailSignIn(auth, email, password);
-    // Non-blocking, onAuthStateChanged will handle redirect
+    try {
+      const auth = getAuth();
+      await signInWithEmailAndPassword(auth, email, password);
+      // onAuthStateChanged will handle the redirect
+    } catch (error: any) {
+      setError(error.message);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message,
+      });
+    }
   };
 
   return (

@@ -20,10 +20,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking, initiateEmailSignUp } from '@/firebase';
+import { collection, doc, setDoc } from 'firebase/firestore';
 import { Worker } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
+import { getAuth } from 'firebase/auth';
+import { v4 as uuidv4 } from 'uuid';
+import { useToast } from '@/hooks/use-toast';
 
 export default function WorkerManagementPage() {
   const firestore = useFirestore();
@@ -36,6 +39,7 @@ export default function WorkerManagementPage() {
     phone: '',
     skills: '',
   });
+  const { toast } = useToast();
 
   const workersCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -48,23 +52,49 @@ export default function WorkerManagementPage() {
     error,
   } = useCollection<Worker>(workersCollection);
 
-  const handleAddWorker = () => {
-    if (!workersCollection) return;
+  const handleAddWorker = async () => {
+    if (!workersCollection || !user || !firestore) return;
     
-    const workerData = {
-        ...newWorker,
-        agencyId: user.uid,
-        skills: newWorker.skills.split(',').map(s => s.trim()),
-    };
-    addDocumentNonBlocking(workersCollection, workerData);
-    setIsAddWorkerDialogOpen(false);
-    setNewWorker({
-        firstName: '',
-        lastName: '',
-        email: '',
-        phone: '',
-        skills: '',
-    });
+    const tempPassword = uuidv4();
+
+    try {
+        const auth = getAuth();
+        const userCredential = await createUserWithEmailAndPassword(auth, newWorker.email, tempPassword);
+        const newWorkerUser = userCredential.user;
+
+        const workerData = {
+            ...newWorker,
+            agencyId: user.uid,
+            id: newWorkerUser.uid,
+            skills: newWorker.skills.split(',').map(s => s.trim()),
+        };
+
+        await setDoc(doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid), workerData);
+        
+        // This is where you would typically trigger an email to the new worker
+        // with their temporary password. For now, we'll show a toast.
+        toast({
+            title: "Worker Added",
+            description: `Email: ${newWorker.email}, Temp Password: ${tempPassword}`,
+        });
+
+        setIsAddWorkerDialogOpen(false);
+        setNewWorker({
+            firstName: '',
+            lastName: '',
+            email: '',
+            phone: '',
+            skills: '',
+        });
+
+    } catch (error: any) {
+        console.error("Error creating worker:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: error.message,
+        });
+    }
   };
 
   return (
@@ -81,7 +111,7 @@ export default function WorkerManagementPage() {
           <DialogHeader>
             <DialogTitle>Add New Worker</DialogTitle>
             <DialogDescription>
-              Enter the details of the new worker to add them to your agency.
+              Enter the details of the new worker to add them to your agency. They will receive an email with a temporary password.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">

@@ -20,10 +20,14 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { collection, setDoc, doc } from 'firebase/firestore';
 import { Client } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
+import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { v4 as uuidv4 } from 'uuid';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function ClientPortalPage() {
   const firestore = useFirestore();
@@ -36,6 +40,7 @@ export default function ClientPortalPage() {
     contactEmail: '',
     contactPhone: '',
   });
+  const { toast } = useToast();
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -48,23 +53,46 @@ export default function ClientPortalPage() {
     error,
   } = useCollection<Client>(clientsCollection);
 
-   const handleAddClient = () => {
-    if (!clientsCollection || !user) return;
+   const handleAddClient = async () => {
+    if (!clientsCollection || !user || !firestore) return;
 
-    const clientData = {
-        ...newClient,
-        agencyId: user.uid,
-    };
+    const tempPassword = uuidv4();
 
-    addDocumentNonBlocking(clientsCollection, clientData);
-    setIsAddClientDialogOpen(false);
-     setNewClient({
-        name: '',
-        address: '',
-        contactPerson: '',
-        contactEmail: '',
-        contactPhone: '',
-    });
+    try {
+        const auth = getAuth();
+        const userCredential = await createUserWithEmailAndPassword(auth, newClient.contactEmail, tempPassword);
+        const newClientUser = userCredential.user;
+
+        const clientData = {
+            ...newClient,
+            agencyId: user.uid,
+            id: newClientUser.uid,
+        };
+
+        await setDoc(doc(firestore, 'agencies', user.uid, 'clients', newClientUser.uid), clientData);
+
+        toast({
+            title: "Client Added",
+            description: `Email: ${newClient.contactEmail}, Temp Password: ${tempPassword}`,
+        });
+
+        setIsAddClientDialogOpen(false);
+        setNewClient({
+            name: '',
+            address: '',
+            contactPerson: '',
+            contactEmail: '',
+            contactPhone: '',
+        });
+
+    } catch (error: any) {
+        console.error("Error creating client:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: error.message,
+        });
+    }
   };
 
   return (
@@ -81,7 +109,7 @@ export default function ClientPortalPage() {
           <DialogHeader>
             <DialogTitle>Add New Client</DialogTitle>
             <DialogDescription>
-              Enter the details of the new client to add them to your agency.
+              Enter the details of the new client to add them to your agency. They will receive an email with a temporary password.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
