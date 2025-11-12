@@ -1,0 +1,122 @@
+'use client';
+
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarTrigger,
+  SidebarRail,
+  SidebarInset,
+  SidebarHeader,
+  SidebarContent,
+  SidebarFooter,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+} from '@/components/ui/sidebar';
+import {
+  Briefcase,
+  Bell,
+  Calendar,
+  Hourglass,
+  MessageSquare,
+  LogOut,
+  ArrowLeft,
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/firebase';
+import { useRouter } from 'next/navigation';
+
+const menuItems = [
+  {
+    href: '/worker/notifications',
+    label: 'Job Notifications',
+    icon: Bell,
+  },
+  {
+    href: '/worker/schedule',
+    label: 'Schedule Overview',
+    icon: Calendar,
+  },
+  {
+    href: '/worker/timesheets',
+    label: 'Time Tracking',
+    icon: Hourglass,
+  },
+  {
+    href: '/worker/messaging',
+    label: 'Direct Messaging',
+    icon: MessageSquare,
+  },
+];
+
+export default function WorkerLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleSignOut = () => {
+    auth.signOut();
+    router.push('/login');
+  };
+
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarHeader>
+          <div className="flex items-center gap-2">
+            <Briefcase className="h-7 w-7 text-primary" />
+            <span className="text-xl font-bold">Active Shifts</span>
+          </div>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarMenu>
+            {menuItems.map((item) => (
+              <SidebarMenuItem key={item.label}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(item.href)}
+                >
+                  <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+             <SidebarMenuItem>
+                <SidebarMenuButton onClick={() => router.push('/agency')}>
+                    <ArrowLeft />
+                    <span>Back to Agency</span>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={handleSignOut}>
+                <LogOut />
+                <span>Log Out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarRail />
+      <SidebarInset>
+        <div className="flex items-center gap-4 p-4 border-b">
+          <SidebarTrigger />
+          <h1 className="text-lg font-semibold">
+            {menuItems.find((item) => pathname.startsWith(item.href))?.label || 'Worker Portal'}
+          </h1>
+        </div>
+        <main className="p-4">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}

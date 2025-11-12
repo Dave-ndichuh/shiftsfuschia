@@ -20,6 +20,7 @@ import {
   CalendarDays,
   AreaChart,
   LogOut,
+  HardHat,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -47,6 +48,11 @@ const menuItems = [
     label: 'Performance Analytics',
     icon: AreaChart,
   },
+  {
+    href: '/worker',
+    label: 'Worker Portal',
+    icon: HardHat,
+  }
 ];
 
 export default function AgencyLayout({
