@@ -16,6 +16,7 @@ export type Worker = {
     email: string;
     phone?: string;
     skills?: string[];
+    hourlyRate?: number;
 };
 
 export type Client = {

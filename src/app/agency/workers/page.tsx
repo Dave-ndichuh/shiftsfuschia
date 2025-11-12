@@ -47,6 +47,7 @@ export default function WorkerManagementPage() {
     email: '',
     phone: '',
     skills: '',
+    hourlyRate: 0,
   });
 
   const [newCertification, setNewCertification] = useState({
@@ -135,6 +136,7 @@ export default function WorkerManagementPage() {
             agencyId: user.uid,
             id: newWorkerUser.uid,
             skills: newWorker.skills.split(',').map(s => s.trim()),
+            hourlyRate: Number(newWorker.hourlyRate) || 0,
         };
 
         await setDoc(doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid), workerData);
@@ -151,6 +153,7 @@ export default function WorkerManagementPage() {
             email: '',
             phone: '',
             skills: '',
+            hourlyRate: 0,
         });
 
     } catch (error: any) {
@@ -295,6 +298,18 @@ export default function WorkerManagementPage() {
                 className="col-span-3"
               />
             </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="hourlyRate" className="text-right">
+                    Hourly Rate
+                </Label>
+                <Input
+                    id="hourlyRate"
+                    type="number"
+                    value={newWorker.hourlyRate}
+                    onChange={(e) => setNewWorker({ ...newWorker, hourlyRate: parseFloat(e.target.value) })}
+                    className="col-span-3"
+                />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsAddWorkerDialogOpen(false)}>Cancel</Button>
@@ -379,6 +394,7 @@ export default function WorkerManagementPage() {
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
+              <TableHead>Hourly Rate</TableHead>
               <TableHead>Skills</TableHead>
               <TableHead>Average Rating</TableHead>
               <TableHead>Actions</TableHead>
@@ -392,6 +408,7 @@ export default function WorkerManagementPage() {
                 </TableCell>
                 <TableCell>{worker.email}</TableCell>
                 <TableCell>{worker.phone}</TableCell>
+                <TableCell>${worker.hourlyRate?.toFixed(2) ?? 'N/A'}</TableCell>
                 <TableCell>
                     <div className="flex gap-1 flex-wrap">
                         {worker.skills?.map(skill => <Badge key={skill} variant="secondary">{skill}</Badge>)}
