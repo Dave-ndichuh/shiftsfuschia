@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, writeBatch, doc } from 'firebase/firestore';
+import { collection, writeBatch, doc, setDoc, updateDoc } from 'firebase/firestore';
 import { Client, Timesheet, Worker, Invoice, Task } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { v4 as uuidv4 } from 'uuid';
@@ -27,6 +27,8 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const PLATFORM_COMMISSION_RATE = 0.10; // 10%
 const TRANSACTION_FEE_RATE = 0.025; // 2.5%
@@ -138,21 +140,25 @@ export default function BillingPage() {
     };
     batch.set(invoiceRef, newInvoice);
 
-    try {
-      await batch.commit();
-      toast({
-        title: 'Invoice Generated',
-        description: `Draft invoice #${invoiceId.substring(0,6)} created for ${clients?.find(c => c.id === selectedClientId)?.name}.`,
-      });
-      setSelectedTimesheetIds([]);
-    } catch (error: any) {
-      console.error('Error generating invoice:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: `Failed to generate invoice: ${error.message}`,
-      });
-    }
+    batch.commit().then(() => {
+        toast({
+            title: 'Invoice Generated',
+            description: `Draft invoice #${invoiceId.substring(0,6)} created for ${clients?.find(c => c.id === selectedClientId)?.name}.`,
+        });
+        setSelectedTimesheetIds([]);
+    }).catch((error) => {
+        console.error('Error generating invoice:', error);
+        // This is a complex batch write, we will just emit a generic error for now
+        // A more specific error would require knowing which exact write failed.
+         errorEmitter.emit(
+            'permission-error',
+            new FirestorePermissionError({
+                path: `agencies/${user.uid}/invoices`,
+                operation: 'write',
+                requestResourceData: { note: "Batch write for invoice and timesheets failed."}
+            })
+        );
+    });
   };
 
   const getWorkerName = (workerId: string) => {
@@ -249,11 +255,11 @@ export default function BillingPage() {
                             </div>
                              <div className="flex justify-between text-sm text-muted-foreground">
                                 <span>Platform Commission ({(PLATFORM_COMMISSION_RATE * 100).toFixed(0)}%)</span>
-                                <span>${invoicePreview.platformCommission.toFixed(2)}</span>
+                                <span>+ ${invoicePreview.platformCommission.toFixed(2)}</span>
                             </div>
                              <div className="flex justify-between text-sm text-muted-foreground">
                                 <span>Transaction Fee ({(TRANSACTION_FEE_RATE * 100).toFixed(1)}%)</span>
-                                <span>${invoicePreview.transactionFee.toFixed(2)}</span>
+                                <span>+ ${invoicePreview.transactionFee.toFixed(2)}</span>
                             </div>
                             <Separator />
                              <div className="flex justify-between font-semibold text-lg">
