@@ -21,7 +21,7 @@ export function Contact() {
             <p className="mt-4 text-lg text-muted-foreground">
              Have questions or want a personalized demo? Get in touch with our team today.
             </p>
-            <Button size="lg" className="mt-8" variant="accent" onClick={() => router.push('/signup')}>
+            <Button size="lg" className="mt-8" variant="accent" onClick={() => router.push('/contact')}>
               Contact Us
             </Button>
           </div>
