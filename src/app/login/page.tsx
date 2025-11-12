@@ -30,15 +30,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (user && !isUserLoading) {
-       // Check for metadata might not be immediately available
-      const creationTime = user.metadata.creationTime;
-      const lastSignInTime = user.metadata.lastSignInTime;
-
-      if (creationTime === lastSignInTime) {
-        router.replace('/reset-password');
-      } else {
-        router.replace('/dashboard');
-      }
+      router.replace('/dashboard');
     }
   }, [user, isUserLoading, router]);
 
@@ -48,7 +40,7 @@ export default function LoginPage() {
     try {
       const auth = getAuth();
       await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged will handle the redirect
+      // onAuthStateChanged via useUser hook will handle the redirect
     } catch (error: any) {
       setError(error.message);
       toast({
