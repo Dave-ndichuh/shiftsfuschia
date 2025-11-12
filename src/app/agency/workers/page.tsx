@@ -21,17 +21,26 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc } from 'firebase/firestore';
-import { Worker, Feedback } from '@/lib/types';
-import { PlusCircle, Star } from 'lucide-react';
+import { collection, doc, setDoc, query, where } from 'firebase/firestore';
+import { Worker, Feedback, Certification } from '@/lib/types';
+import { PlusCircle, Star, Award, BadgeCheck } from 'lucide-react';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+
 
 export default function WorkerManagementPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [isAddWorkerDialogOpen, setIsAddWorkerDialogOpen] = useState(false);
+  const [isCertDialogOpen, setIsCertDialogOpen] = useState(false);
+  const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [newWorker, setNewWorker] = useState({
     firstName: '',
     lastName: '',
@@ -39,6 +48,15 @@ export default function WorkerManagementPage() {
     phone: '',
     skills: '',
   });
+
+  const [newCertification, setNewCertification] = useState({
+    name: '',
+    issuingOrganization: '',
+  });
+  const [issueDate, setIssueDate] = useState<Date | undefined>();
+  const [expirationDate, setExpirationDate] = useState<Date | undefined>();
+
+
   const { toast } = useToast();
 
   const workersCollection = useMemoFirebase(() => {
@@ -49,6 +67,11 @@ export default function WorkerManagementPage() {
   const feedbackCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'agencies', user.uid, 'feedback');
+  }, [firestore, user]);
+
+  const certificationsCollection = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'agencies', user.uid, 'certifications');
   }, [firestore, user]);
 
   const {
@@ -62,6 +85,13 @@ export default function WorkerManagementPage() {
     isLoading: isFeedbackLoading,
     error: feedbackError,
   } = useCollection<Feedback>(feedbackCollection);
+
+  const workerCertsQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedWorker) return null;
+    return query(certificationsCollection!, where('workerId', '==', selectedWorker.id));
+  }, [firestore, selectedWorker, certificationsCollection]);
+
+  const { data: certifications } = useCollection<Certification>(workerCertsQuery);
 
   const workerRatings = useMemo(() => {
     if (!workers || !feedback) return new Map();
@@ -83,6 +113,11 @@ export default function WorkerManagementPage() {
 
     return averageRatings;
   }, [workers, feedback]);
+
+  const handleOpenCertDialog = (worker: Worker) => {
+    setSelectedWorker(worker);
+    setIsCertDialogOpen(true);
+  };
 
 
   const handleAddWorker = async () => {
@@ -125,6 +160,38 @@ export default function WorkerManagementPage() {
             title: "Error",
             description: error.message,
         });
+    }
+  };
+
+  const handleAddCertification = async () => {
+    if (!firestore || !user || !selectedWorker || !issueDate) {
+        toast({ variant: 'destructive', title: 'Missing Information', description: 'Please fill out all required fields.' });
+        return;
+    }
+    const certId = uuidv4();
+    const certRef = doc(firestore, 'agencies', user.uid, 'certifications', certId);
+
+    const newCertData: Certification = {
+        id: certId,
+        agencyId: user.uid,
+        workerId: selectedWorker.id,
+        name: newCertification.name,
+        issuingOrganization: newCertification.issuingOrganization,
+        issueDate: format(issueDate, 'yyyy-MM-dd'),
+        expirationDate: expirationDate ? format(expirationDate, 'yyyy-MM-dd') : undefined,
+    };
+
+    try {
+        await setDoc(certRef, newCertData);
+        toast({ title: 'Certification Added', description: `Added '${newCertData.name}' for ${selectedWorker.firstName}.` });
+        // Reset form
+        setNewCertification({ name: '', issuingOrganization: '' });
+        setIssueDate(undefined);
+        setExpirationDate(undefined);
+
+    } catch (error: any) {
+        console.error("Error adding certification: ", error);
+        toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
   };
 
@@ -235,6 +302,72 @@ export default function WorkerManagementPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={isCertDialogOpen} onOpenChange={setIsCertDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Certifications for {selectedWorker?.firstName} {selectedWorker?.lastName}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-8">
+              <div>
+                <h3 className="font-semibold mb-4">Existing Certifications</h3>
+                {certifications && certifications.length > 0 ? (
+                    <div className="space-y-3">
+                        {certifications.map(cert => (
+                            <div key={cert.id} className="p-3 rounded-lg border bg-secondary/50">
+                                <p className="font-semibold flex items-center gap-2"><BadgeCheck className="text-primary h-4 w-4"/> {cert.name}</p>
+                                <p className="text-sm text-muted-foreground">Issued by: {cert.issuingOrganization}</p>
+                                <p className="text-sm text-muted-foreground">Issued on: {format(new Date(cert.issueDate), 'PPP')}</p>
+                                {cert.expirationDate && <p className="text-sm text-muted-foreground">Expires on: {format(new Date(cert.expirationDate), 'PPP')}</p>}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-sm text-muted-foreground">No certifications found for this worker.</p>
+                )}
+              </div>
+              <div>
+                <h3 className="font-semibold mb-4">Add New Certification</h3>
+                <div className="space-y-4">
+                    <div>
+                        <Label htmlFor="certName">Certification Name</Label>
+                        <Input id="certName" value={newCertification.name} onChange={e => setNewCertification({...newCertification, name: e.target.value})} />
+                    </div>
+                    <div>
+                        <Label htmlFor="certOrg">Issuing Organization</Label>
+                        <Input id="certOrg" value={newCertification.issuingOrganization} onChange={e => setNewCertification({...newCertification, issuingOrganization: e.target.value})} />
+                    </div>
+                    <div>
+                        <Label>Issue Date</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !issueDate && "text-muted-foreground")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {issueDate ? format(issueDate, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={issueDate} onSelect={setIssueDate} initialFocus /></PopoverContent>
+                        </Popover>
+                    </div>
+                     <div>
+                        <Label>Expiration Date (Optional)</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !expirationDate && "text-muted-foreground")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={expirationDate} onSelect={setExpirationDate} initialFocus /></PopoverContent>
+                        </Popover>
+                    </div>
+                    <Button onClick={handleAddCertification}>Add Certification</Button>
+                </div>
+              </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
 
       {isLoading && <p>Loading workers...</p>}
       {error && <p className="text-destructive">Error: {error.message}</p>}
@@ -248,6 +381,7 @@ export default function WorkerManagementPage() {
               <TableHead>Phone</TableHead>
               <TableHead>Skills</TableHead>
               <TableHead>Average Rating</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -258,8 +392,18 @@ export default function WorkerManagementPage() {
                 </TableCell>
                 <TableCell>{worker.email}</TableCell>
                 <TableCell>{worker.phone}</TableCell>
-                <TableCell>{worker.skills?.join(', ')}</TableCell>
+                <TableCell>
+                    <div className="flex gap-1 flex-wrap">
+                        {worker.skills?.map(skill => <Badge key={skill} variant="secondary">{skill}</Badge>)}
+                    </div>
+                </TableCell>
                 <TableCell>{renderStars(workerRatings.get(worker.id))}</TableCell>
+                <TableCell>
+                    <Button variant="outline" size="sm" onClick={() => handleOpenCertDialog(worker)}>
+                        <Award className="mr-2 h-4 w-4" />
+                        View Certs
+                    </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -269,3 +413,4 @@ export default function WorkerManagementPage() {
     </div>
   );
 }
+

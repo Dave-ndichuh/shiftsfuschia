@@ -91,7 +91,14 @@ service cloud.firestore {
         // Only agencies can update/delete for moderation.
         allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
+
+     /**
+     * @description Certifications Subcollection
+     * - Agency owners can manage certifications for workers in their agency.
+     */
+    match /agencies/{agencyId}/certifications/{certificationId} {
+        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+    }
   }
 }
-
     

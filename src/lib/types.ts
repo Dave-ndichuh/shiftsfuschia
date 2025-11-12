@@ -1,4 +1,5 @@
 
+
 export type Agency = {
     id: string;
     name: string;
@@ -61,4 +62,14 @@ export type Feedback = {
     createdAt: string;
 };
 
+export type Certification = {
+    id: string;
+    agencyId: string;
+    workerId: string;
+    name: string;
+    issuingOrganization: string;
+    issueDate: string;
+    expirationDate?: string;
+    documentUrl?: string;
+};
     

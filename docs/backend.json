@@ -285,6 +285,57 @@
         "rating",
         "createdAt"
       ]
+    },
+    "Certification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Certification",
+      "type": "object",
+      "description": "Represents a training or certification record for a worker.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Certification entity."
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency."
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to the Worker who holds the certification."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the certification or training."
+        },
+        "issuingOrganization": {
+          "type": "string",
+          "description": "The organization that issued the certification."
+        },
+        "issueDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the certification was issued."
+        },
+        "expirationDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the certification expires (if applicable)."
+        },
+        "documentUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL to a scanned document of the certification (optional)."
+        }
+      },
+      "required": [
+        "id",
+        "agencyId",
+        "workerId",
+        "name",
+        "issuingOrganization",
+        "issueDate"
+      ]
     }
   },
   "auth": {
@@ -410,9 +461,29 @@
             }
           ]
         }
+      },
+      {
+        "path": "/agencies/{agencyId}/certifications/{certificationId}",
+        "definition": {
+          "entityName": "Certification",
+          "schema": {
+            "$ref": "#/backend/entities/Certification"
+          },
+          "description": "Stores certification records for workers within an agency.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "certificationId",
+              "description": "Unique identifier for the certification."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to manage agencies, workers, clients, tasks, and timesheets, focusing on authorization independence, clarity, and scalability. We leverage path-based ownership and denormalization to achieve secure and efficient data access. This design enables atomic operations and simplifies security rules, adhering to DBAC principles (Database-Based Access Control).\\n\\n*   **Authorization Independence:** The `agencyId` is duplicated in `workers`, `clients`, `tasks`, and `timesheets` collections to avoid using `get()` calls in security rules. This ensures that authorization checks within these collections do not rely on parent document data, enabling atomic operations.\\n*   **Structural Segregation:** Each collection (`agencies`, `workers`, `clients`, `tasks`, `timesheets`) contains documents with homogeneous security needs, simplifying security rule management.\\n*   **Access Modeling:**\\n    *   The data structure uses path-based ownership for entities associated with an agency, `/agencies/{agencyId}/workers/{workerId}`.\\n    *   The `Task` object includes all the data needed for filtering related to `workerId`, `clientId`, and `agencyId`. This approach uses denormalization to ensure Authorization Independence.\\n    *   The `Timesheet` object includes `workerId`, `taskId`, and `agencyId`, it uses denormalization to ensure Authorization Independence.\\n*   **QAPs (Rules are not Filters):** Secure list operations are supported by segregating data based on agency ownership via path-based access. Security rules can efficiently validate `agencyId` to allow listing only resources belonging to the agency.\\n\\nThis structure supports the application's core features, including user authentication, scheduling, real-time communication, automated timesheets, and reporting, while maintaining a high standard of security and debuggability."
+    "reasoning": "The Firestore data structure is designed to manage agencies, workers, clients, tasks, and timesheets, focusing on authorization independence, clarity, and scalability. We leverage path-based ownership and denormalization to achieve secure and efficient data access. This design enables atomic operations and simplifies security rules, adhering to DBAC principles (Database-Based Access Control).\\n\\n*   **Authorization Independence:** The `agencyId` is duplicated in `workers`, `clients`, `tasks`, `timesheets`, `feedback`, and `certifications` collections to avoid using `get()` calls in security rules. This ensures that authorization checks within these collections do not rely on parent document data, enabling atomic operations.\\n*   **Structural Segregation:** Each collection (`agencies`, `workers`, `clients`, `tasks`, `timesheets`, `feedback`, `certifications`) contains documents with homogeneous security needs, simplifying security rule management.\\n*   **Access Modeling:**\\n    *   The data structure uses path-based ownership for entities associated with an agency, `/agencies/{agencyId}/workers/{workerId}`.\\n    *   The `Task` object includes all the data needed for filtering related to `workerId`, `clientId`, and `agencyId`. This approach uses denormalization to ensure Authorization Independence.\\n    *   The `Timesheet` object includes `workerId`, `taskId`, and `agencyId`, it uses denormalization to ensure Authorization Independence.\\n*   **QAPs (Rules are not Filters):** Secure list operations are supported by segregating data based on agency ownership via path-based access. Security rules can efficiently validate `agencyId` to allow listing only resources belonging to the agency.\\n\\nThis structure supports the application's core features, including user authentication, scheduling, real-time communication, automated timesheets, and reporting, while maintaining a high standard of security and debuggability."
   }
 }
     
