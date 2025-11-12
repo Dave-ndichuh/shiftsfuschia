@@ -1,9 +1,17 @@
 
 
+export type UserRole = 'agency' | 'worker' | 'client';
+
 export type Agency = {
     id: string;
     name: string;
     email: string;
+    phone: string;
+    address: string;
+    ownerFirstName: string;
+    ownerLastName: string;
+    industry: string;
+    website?: string;
 };
 
 export type Worker = {

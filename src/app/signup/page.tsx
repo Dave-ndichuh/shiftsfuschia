@@ -1,5 +1,9 @@
 'use client';
 
+import { useState } from 'react';
+import { useForm, FormProvider } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -11,92 +15,265 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, FormEvent, useEffect } from 'react';
-import { useUser } from '@/firebase';
-import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { useFirestore } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { Agency } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Step, Stepper, Steps } from '@/components/ui/stepper';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
+
+const accountSchema = z
+  .object({
+    email: z.string().email({ message: 'Please enter a valid email address.' }),
+    password: z
+      .string()
+      .min(8, { message: 'Password must be at least 8 characters long.' }),
+    confirmPassword: z.string(),
+  });
+
+const detailsSchema = z.object({
+  ownerFirstName: z.string().min(1, { message: 'First name is required.' }),
+  ownerLastName: z.string().min(1, { message: 'Last name is required.' }),
+  agencyName: z.string().min(1, { message: 'Agency name is required.' }),
+  businessAddress: z.string().min(1, { message: 'Address is required.' }),
+  phone: z.string().min(1, { message: 'Phone number is required.' }),
+  industry: z.string().min(1, { message: 'Industry is required.' }),
+  website: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+});
+
+const combinedSchema = accountSchema.merge(detailsSchema).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ['confirmPassword'],
+});
+
+type SignupForm = z.infer<typeof combinedSchema>;
+
+const steps = [
+  { label: 'Account Details' },
+  { label: 'Agency Information' },
+];
 
 export default function SignupPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const auth = useAuth();
   const router = useRouter();
-  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
+  const [currentStep, setCurrentStep] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (user && !isUserLoading) {
-      router.replace('/dashboard');
+  const methods = useForm<SignupForm>({
+    resolver: zodResolver(combinedSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+      confirmPassword: '',
+      ownerFirstName: '',
+      ownerLastName: '',
+      agencyName: '',
+      businessAddress: '',
+      phone: '',
+      industry: '',
+      website: '',
+    },
+  });
+
+  const {
+    handleSubmit,
+    trigger,
+    formState: { errors },
+  } = methods;
+
+  const handleNextStep = async () => {
+    const isValid = await trigger(
+      currentStep === 0
+        ? ['email', 'password', 'confirmPassword']
+        : [
+            'ownerFirstName',
+            'ownerLastName',
+            'agencyName',
+            'businessAddress',
+            'phone',
+            'industry',
+          ]
+    );
+    if (isValid) {
+      setCurrentStep((prev) => prev + 1);
     }
-  }, [user, isUserLoading, router]);
+  };
 
-  const handleSignup = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  const handlePreviousStep = () => {
+    setCurrentStep((prev) => prev - 1);
+  };
+
+  const processSignup = async (data: SignupForm) => {
+    setIsSubmitting(true);
+    const auth = getAuth();
     try {
-      const auth = getAuth();
-      await createUserWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged via useUser hook will handle the redirect
-    } catch (error: any) {
-      setError(error.message);
-      toast({
-        variant: "destructive",
-        title: "Sign Up Failed",
-        description: error.message,
+      const userCredential = await initiateEmailSignUp(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      if (!user) {
+        throw new Error('User creation failed.');
+      }
+      
+      const agencyData: Agency = {
+        id: user.uid,
+        name: data.agencyName,
+        email: data.email,
+        phone: data.phone,
+        address: data.businessAddress,
+        ownerFirstName: data.ownerFirstName,
+        ownerLastName: data.ownerLastName,
+        industry: data.industry,
+        website: data.website || '',
+      };
+
+      const agencyRef = doc(firestore, 'agencies', user.uid);
+      
+      await setDoc(agencyRef, agencyData).catch(error => {
+          throw new FirestorePermissionError({
+            path: agencyRef.path,
+            operation: 'create',
+            requestResourceData: agencyData,
+          });
       });
+
+      toast({
+        title: 'Account Created!',
+        description: 'Your agency has been successfully registered.',
+      });
+
+      // The useUser hook will detect the new user and redirect to the dashboard.
+    } catch (error: any) {
+      setIsSubmitting(false);
+      let errorMessage = "An unexpected error occurred. Please try again.";
+      if (error.code === 'auth/email-already-in-use') {
+        errorMessage = 'This email is already in use. Please use a different email or log in.';
+        setCurrentStep(0); // Go back to the email step
+      }
+      toast({
+        variant: 'destructive',
+        title: 'Sign Up Failed',
+        description: errorMessage,
+      });
+      // Emit error for debugging if it's a permission error
+      if (error instanceof FirestorePermissionError) {
+          errorEmitter.emit('permission-error', error);
+      }
     }
   };
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-background">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="text-2xl">Sign Up</CardTitle>
+          <Stepper initialStep={0} steps={steps} activeStep={currentStep} className="mb-4">
+            {steps.map((step, index) => (
+              <Step key={step.label} label={step.label} />
+            ))}
+          </Stepper>
+          <CardTitle className="text-2xl">Create an Agency Account</CardTitle>
           <CardDescription>
-            Create an account to get started.
+            {currentStep === 0
+              ? 'Start by creating your login credentials.'
+              : 'Tell us a bit about your agency.'}
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleSignup}>
-          <CardContent className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            {error && <p className="text-destructive text-sm">{error}</p>}
-          </CardContent>
-          <CardFooter className="flex flex-col">
-            <Button className="w-full" type="submit">
-              Sign up
-            </Button>
-            <div className="mt-4 text-center text-sm">
-              Already have an account?{' '}
-              <Link href="/login" className="underline">
-                Login
-              </Link>
-            </div>
-          </CardFooter>
-        </form>
+        <FormProvider {...methods}>
+          <form onSubmit={handleSubmit(processSignup)}>
+            <CardContent>
+              {currentStep === 0 && (
+                <div className="grid gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input id="email" {...methods.register('email')} />
+                    {errors.email && <p className="text-destructive text-sm">{errors.email.message}</p>}
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input id="password" type="password" {...methods.register('password')} />
+                    {errors.password && <p className="text-destructive text-sm">{errors.password.message}</p>}
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="confirmPassword">Confirm Password</Label>
+                    <Input id="confirmPassword" type="password" {...methods.register('confirmPassword')} />
+                    {errors.confirmPassword && <p className="text-destructive text-sm">{errors.confirmPassword.message}</p>}
+                  </div>
+                </div>
+              )}
+              {currentStep === 1 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="ownerFirstName">Owner First Name</Label>
+                    <Input id="ownerFirstName" {...methods.register('ownerFirstName')} />
+                    {errors.ownerFirstName && <p className="text-destructive text-sm">{errors.ownerFirstName.message}</p>}
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="ownerLastName">Owner Last Name</Label>
+                    <Input id="ownerLastName" {...methods.register('ownerLastName')} />
+                    {errors.ownerLastName && <p className="text-destructive text-sm">{errors.ownerLastName.message}</p>}
+                  </div>
+                  <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor="agencyName">Agency Name</Label>
+                    <Input id="agencyName" {...methods.register('agencyName')} />
+                    {errors.agencyName && <p className="text-destructive text-sm">{errors.agencyName.message}</p>}
+                  </div>
+                  <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor="businessAddress">Business Address</Label>
+                    <Input id="businessAddress" {...methods.register('businessAddress')} />
+                    {errors.businessAddress && <p className="text-destructive text-sm">{errors.businessAddress.message}</p>}
+                  </div>
+                   <div className="grid gap-2">
+                    <Label htmlFor="phone">Phone Number</Label>
+                    <Input id="phone" {...methods.register('phone')} />
+                    {errors.phone && <p className="text-destructive text-sm">{errors.phone.message}</p>}
+                  </div>
+                   <div className="grid gap-2">
+                    <Label htmlFor="industry">Industry</Label>
+                    <Input id="industry" placeholder="e.g. Healthcare, Construction" {...methods.register('industry')} />
+                    {errors.industry && <p className="text-destructive text-sm">{errors.industry.message}</p>}
+                  </div>
+                   <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor="website">Website (Optional)</Label>
+                    <Input id="website" {...methods.register('website')} />
+                    {errors.website && <p className="text-destructive text-sm">{errors.website.message}</p>}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex justify-between">
+              <div>
+                {currentStep === 0 && (
+                  <div className="text-center text-sm">
+                    Already have an account?{' '}
+                    <Link href="/login" className="underline">Login</Link>
+                  </div>
+                )}
+                {currentStep > 0 && (
+                  <Button type="button" variant="outline" onClick={handlePreviousStep}>
+                    Previous
+                  </Button>
+                )}
+              </div>
+              <div>
+                {currentStep < steps.length - 1 && (
+                  <Button type="button" onClick={handleNextStep}>
+                    Next
+                  </Button>
+                )}
+                {currentStep === steps.length - 1 && (
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Creating Account...' : 'Create Account'}
+                  </Button>
+                )}
+              </div>
+            </CardFooter>
+          </form>
+        </FormProvider>
       </Card>
     </div>
   );

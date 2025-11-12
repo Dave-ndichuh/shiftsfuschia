@@ -8,7 +8,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Agency entity."
+          "description": "Unique identifier for the Agency entity, matches the owner's Firebase Auth UID."
         },
         "name": {
           "type": "string",
@@ -16,14 +16,44 @@
         },
         "email": {
           "type": "string",
-          "description": "Email address of the agency.",
+          "description": "Contact email address of the agency.",
           "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number of the agency."
+        },
+        "address": {
+          "type": "string",
+          "description": "Physical address of the agency."
+        },
+        "ownerFirstName": {
+          "type": "string",
+          "description": "First name of the agency owner."
+        },
+        "ownerLastName": {
+          "type": "string",
+          "description": "Last name of the agency owner."
+        },
+        "industry": {
+          "type": "string",
+          "description": "The industry the agency operates in (e.g., Healthcare, IT)."
+        },
+        "website": {
+          "type": "string",
+          "description": "The agency's official website URL.",
+          "format": "uri"
         }
       },
       "required": [
         "id",
         "name",
-        "email"
+        "email",
+        "phone",
+        "address",
+        "ownerFirstName",
+        "ownerLastName",
+        "industry"
       ]
     },
     "Worker": {

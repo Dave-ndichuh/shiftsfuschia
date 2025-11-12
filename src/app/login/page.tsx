@@ -29,27 +29,30 @@ export default function LoginPage() {
   const { toast } = useToast();
 
   useEffect(() => {
+    // If the user is loaded and exists, redirect them to the dashboard.
+    // The dashboard will then handle the role-based redirect.
     if (user && !isUserLoading) {
       router.replace('/dashboard');
     }
   }, [user, isUserLoading, router]);
   
   useEffect(() => {
-    // Handle the case where a user clicks a sign-in link
+    // This handles the sign-in link for newly created workers/clients
     const auth = getAuth();
     if (isSignInWithEmailLink(auth, window.location.href)) {
-      let email = window.localStorage.getItem('emailForSignIn');
-      if (!email) {
-        email = window.prompt('Please provide your email for confirmation');
+      let emailFromStorage = window.localStorage.getItem('emailForSignIn');
+      if (!emailFromStorage) {
+        emailFromStorage = window.prompt('Please provide your email for confirmation');
       }
-      if (email) {
-        signInWithEmailLink(auth, email, window.location.href)
+      if (emailFromStorage) {
+        signInWithEmailLink(auth, emailFromStorage, window.location.href)
           .then((result) => {
             window.localStorage.removeItem('emailForSignIn');
-            // The user is signed in. The onAuthStateChanged listener will redirect.
+            // This was the user's first sign-in. Force them to create a password.
             if(result.user.metadata.creationTime === result.user.metadata.lastSignInTime) {
                 router.push('/reset-password');
             }
+            // Otherwise, the useUser hook will redirect them to the dashboard.
           })
           .catch((error) => {
             setError(error.message);
@@ -70,13 +73,13 @@ export default function LoginPage() {
     try {
       const auth = getAuth();
       await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged via useUser hook will handle the redirect
+      // onAuthStateChanged via useUser hook will handle the redirect to /dashboard
     } catch (error: any) {
       setError(error.message);
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: error.message,
+        description: "Please check your email and password.",
       });
     }
   };
@@ -112,6 +115,14 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+            </div>
+             <div className="text-sm">
+              <Link
+                href="/forgot-password"
+                className="underline"
+              >
+                Forgot your password?
+              </Link>
             </div>
             {error && <p className="text-destructive text-sm">{error}</p>}
           </CardContent>
