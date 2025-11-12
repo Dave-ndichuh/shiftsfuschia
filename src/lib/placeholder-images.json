@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-image",
+      "description": "A group of diverse professionals collaborating in a modern office.",
+      "imageUrl": "https://images.unsplash.com/photo-1576267423048-15c0040fec78?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8dGVhbXdvcmslMjBjb2xsYWJvcmF0aW9ufGVufDB8fHx8MTc2Mjg3Mzc1MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "teamwork collaboration"
+    },
+    {
+      "id": "feature-scheduling",
+      "description": "A digital calendar interface showing scheduled shifts.",
+      "imageUrl": "https://images.unsplash.com/photo-1642359085898-d9fde39507c9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYWxlbmRhciUyMHNjaGVkdWxlfGVufDB8fHx8MTc2Mjg3NjU2OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "calendar schedule"
+    },
+    {
+      "id": "feature-communication",
+      "description": "A mobile phone displaying a chat interface.",
+      "imageUrl": "https://images.unsplash.com/photo-1488998287214-1e668a8e0dc4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaGF0JTIwbWVzc2FnZXxlbnwwfHx8fDE3NjI4MzU1NDh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "chat message"
+    },
+    {
+      "id": "feature-timesheets",
+      "description": "An automated timesheet report on a tablet screen.",
+      "imageUrl": "https://images.unsplash.com/photo-1612375411953-f08bb5eb81c0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxkb2N1bWVudCUyMHJlcG9ydHxlbnwwfHx8fDE3NjI5MzI3NDN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "document report"
+    },
+    {
+      "id": "feature-reporting",
+      "description": "A dashboard with charts and graphs showing analytics.",
+      "imageUrl": "https://images.unsplash.com/photo-1686061592689-312bbfb5c055?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8ZGFzaGJvYXJkJTIwYW5hbHl0aWNzfGVufDB8fHx8MTc2Mjg0NjU0MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "dashboard analytics"
+    },
+    {
+      "id": "testimonial-avatar",
+      "description": "A smiling professional woman.",
+      "imageUrl": "https://images.unsplash.com/photo-1617925357736-8a4ea869b800?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8cHJvZmlsZSUyMHBvcnRyYWl0fGVufDB8fHx8MTc2MjkyNDAwNHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "profile portrait"
+    }
+  ]
 }
