@@ -23,10 +23,6 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function isWorker() {
-      return exists(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)/workers/$(request.auth.uid));
-    }
-    
     function isWorkerOfAgency(agencyId) {
       return exists(/databases/$(database)/documents/agencies/$(agencyId)/workers/$(request.auth.uid));
     }
@@ -125,5 +121,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
