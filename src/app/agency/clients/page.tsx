@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Table,
   TableHeader,
@@ -9,8 +10,17 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { useCollection } from '@/firebase';
-import { useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Client } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
@@ -18,6 +28,14 @@ import { PlusCircle } from 'lucide-react';
 export default function ClientPortalPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const [isAddClientDialogOpen, setIsAddClientDialogOpen] = useState(false);
+  const [newClient, setNewClient] = useState({
+    name: '',
+    address: '',
+    contactPerson: '',
+    contactEmail: '',
+    contactPhone: '',
+  });
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -30,14 +48,106 @@ export default function ClientPortalPage() {
     error,
   } = useCollection<Client>(clientsCollection);
 
+   const handleAddClient = () => {
+    if (!clientsCollection || !user) return;
+
+    const clientData = {
+        ...newClient,
+        agencyId: user.uid,
+    };
+
+    addDocumentNonBlocking(clientsCollection, clientData);
+    setIsAddClientDialogOpen(false);
+     setNewClient({
+        name: '',
+        address: '',
+        contactPerson: '',
+        contactEmail: '',
+        contactPhone: '',
+    });
+  };
+
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold">Client Management</h2>
-         <Button>
+         <Button onClick={() => setIsAddClientDialogOpen(true)}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add Client
         </Button>
       </div>
+
+       <Dialog open={isAddClientDialogOpen} onOpenChange={setIsAddClientDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Client</DialogTitle>
+            <DialogDescription>
+              Enter the details of the new client to add them to your agency.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">
+                Name
+              </Label>
+              <Input
+                id="name"
+                value={newClient.name}
+                onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="address" className="text-right">
+                Address
+              </Label>
+              <Input
+                id="address"
+                value={newClient.address}
+                onChange={(e) => setNewClient({ ...newClient, address: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="contactPerson" className="text-right">
+                Contact Person
+              </Label>
+              <Input
+                id="contactPerson"
+                value={newClient.contactPerson}
+                onChange={(e) => setNewClient({ ...newClient, contactPerson: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="contactEmail" className="text-right">
+                Contact Email
+              </Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                value={newClient.contactEmail}
+                onChange={(e) => setNewClient({ ...newClient, contactEmail: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+             <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="contactPhone" className="text-right">
+                Contact Phone
+              </Label>
+              <Input
+                id="contactPhone"
+                value={newClient.contactPhone}
+                onChange={(e) => setNewClient({ ...newClient, contactPhone: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddClientDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddClient}>Add Client</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {isLoading && <p>Loading clients...</p>}
       {error && <p className="text-destructive">Error: {error.message}</p>}

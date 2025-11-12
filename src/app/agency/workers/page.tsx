@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Table,
   TableHeader,
@@ -9,8 +10,17 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { useCollection } from '@/firebase';
-import { useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Worker } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
@@ -18,6 +28,14 @@ import { PlusCircle } from 'lucide-react';
 export default function WorkerManagementPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const [isAddWorkerDialogOpen, setIsAddWorkerDialogOpen] = useState(false);
+  const [newWorker, setNewWorker] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    skills: '',
+  });
 
   const workersCollection = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -30,14 +48,107 @@ export default function WorkerManagementPage() {
     error,
   } = useCollection<Worker>(workersCollection);
 
+  const handleAddWorker = () => {
+    if (!workersCollection) return;
+    
+    const workerData = {
+        ...newWorker,
+        agencyId: user.uid,
+        skills: newWorker.skills.split(',').map(s => s.trim()),
+    };
+    addDocumentNonBlocking(workersCollection, workerData);
+    setIsAddWorkerDialogOpen(false);
+    setNewWorker({
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        skills: '',
+    });
+  };
+
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold">Worker Management</h2>
-        <Button>
+        <Button onClick={() => setIsAddWorkerDialogOpen(true)}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add Worker
         </Button>
       </div>
+
+      <Dialog open={isAddWorkerDialogOpen} onOpenChange={setIsAddWorkerDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Worker</DialogTitle>
+            <DialogDescription>
+              Enter the details of the new worker to add them to your agency.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="firstName" className="text-right">
+                First Name
+              </Label>
+              <Input
+                id="firstName"
+                value={newWorker.firstName}
+                onChange={(e) => setNewWorker({ ...newWorker, firstName: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="lastName" className="text-right">
+                Last Name
+              </Label>
+              <Input
+                id="lastName"
+                value={newWorker.lastName}
+                onChange={(e) => setNewWorker({ ...newWorker, lastName: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="email" className="text-right">
+                Email
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                value={newWorker.email}
+                onChange={(e) => setNewWorker({ ...newWorker, email: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="phone" className="text-right">
+                Phone
+              </Label>
+              <Input
+                id="phone"
+                value={newWorker.phone}
+                onChange={(e) => setNewWorker({ ...newWorker, phone: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+             <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="skills" className="text-right">
+                Skills
+              </Label>
+              <Input
+                id="skills"
+                placeholder="e.g. nursing, driving"
+                value={newWorker.skills}
+                onChange={(e) => setNewWorker({ ...newWorker, skills: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddWorkerDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddWorker}>Add Worker</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {isLoading && <p>Loading workers...</p>}
       {error && <p className="text-destructive">Error: {error.message}</p>}
