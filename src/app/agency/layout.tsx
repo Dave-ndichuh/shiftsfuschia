@@ -21,6 +21,7 @@ import {
   AreaChart,
   LogOut,
   HardHat,
+  HeartHandshake,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -35,7 +36,7 @@ const menuItems = [
   },
   {
     href: '/agency/clients',
-    label: 'Client Portal',
+    label: 'Client Management',
     icon: Building,
   },
   {
@@ -52,6 +53,11 @@ const menuItems = [
     href: '/worker',
     label: 'Worker Portal',
     icon: HardHat,
+  },
+  {
+    href: '/client',
+    label: 'Client Portal',
+    icon: HeartHandshake,
   }
 ];
 
