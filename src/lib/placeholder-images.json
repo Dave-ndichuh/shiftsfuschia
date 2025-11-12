@@ -7,6 +7,12 @@
       "imageHint": "teamwork collaboration"
     },
     {
+      "id": "agencies-image",
+      "description": "Agency manager coordinating with team on a large screen in a modern office.",
+      "imageUrl": "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxhZ2VuY3klMjBvZmZpY2V8ZW58MHx8fHwxNzYzNzk2ODc0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "agency office"
+    },
+    {
       "id": "feature-scheduling",
       "description": "A digital calendar interface showing scheduled shifts.",
       "imageUrl": "https://images.unsplash.com/photo-1642359085898-d9fde39507c9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYWxlbmRhciUyMHNjaGVkdWxlfGVufDB8fHx8MTc2Mjg3NjU2OXww&ixlib=rb-4.1.0&q=80&w=1080",
