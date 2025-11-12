@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Table,
   TableHeader,
@@ -20,11 +20,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCollection, useFirestore, useUser, useMemoFirebase, addDocumentNonBlocking, initiateEmailSignUp } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc } from 'firebase/firestore';
-import { Worker } from '@/lib/types';
-import { PlusCircle } from 'lucide-react';
-import { getAuth } from 'firebase/auth';
+import { Worker, Feedback } from '@/lib/types';
+import { PlusCircle, Star } from 'lucide-react';
+import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 
@@ -46,11 +46,44 @@ export default function WorkerManagementPage() {
     return collection(firestore, 'agencies', user.uid, 'workers');
   }, [firestore, user]);
 
+  const feedbackCollection = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'agencies', user.uid, 'feedback');
+  }, [firestore, user]);
+
   const {
     data: workers,
-    isLoading,
-    error,
+    isLoading: isWorkersLoading,
+    error: workersError,
   } = useCollection<Worker>(workersCollection);
+
+  const {
+    data: feedback,
+    isLoading: isFeedbackLoading,
+    error: feedbackError,
+  } = useCollection<Feedback>(feedbackCollection);
+
+  const workerRatings = useMemo(() => {
+    if (!workers || !feedback) return new Map();
+
+    const ratingsMap = new Map<string, { total: number; count: number }>();
+    feedback.forEach(fb => {
+      if (!ratingsMap.has(fb.workerId)) {
+        ratingsMap.set(fb.workerId, { total: 0, count: 0 });
+      }
+      const current = ratingsMap.get(fb.workerId)!;
+      current.total += fb.rating;
+      current.count += 1;
+    });
+
+    const averageRatings = new Map<string, number>();
+    ratingsMap.forEach((value, key) => {
+      averageRatings.set(key, value.total / value.count);
+    });
+
+    return averageRatings;
+  }, [workers, feedback]);
+
 
   const handleAddWorker = async () => {
     if (!workersCollection || !user || !firestore) return;
@@ -71,8 +104,6 @@ export default function WorkerManagementPage() {
 
         await setDoc(doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid), workerData);
         
-        // This is where you would typically trigger an email to the new worker
-        // with their temporary password. For now, we'll show a toast.
         toast({
             title: "Worker Added",
             description: `Email: ${newWorker.email}, Temp Password: ${tempPassword}`,
@@ -96,6 +127,31 @@ export default function WorkerManagementPage() {
         });
     }
   };
+
+  const renderStars = (rating: number | undefined) => {
+    if (rating === undefined) {
+      return <span className="text-muted-foreground">No ratings</span>;
+    }
+    const fullStars = Math.floor(rating);
+    const halfStar = rating % 1 !== 0;
+    const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+
+    return (
+      <div className="flex items-center">
+        {[...Array(fullStars)].map((_, i) => (
+          <Star key={`full-${i}`} className="h-4 w-4 fill-primary text-primary" />
+        ))}
+        {/* Not implementing half-star for simplicity, but showing empty ones */}
+        {[...Array(emptyStars + (halfStar ? 1: 0))].map((_, i) => (
+          <Star key={`empty-${i}`} className="h-4 w-4 text-muted-foreground" />
+        ))}
+         <span className="text-xs text-muted-foreground ml-1">({rating.toFixed(1)})</span>
+      </div>
+    );
+  };
+
+  const isLoading = isWorkersLoading || isFeedbackLoading;
+  const error = workersError || feedbackError;
 
   return (
     <div>
@@ -191,6 +247,7 @@ export default function WorkerManagementPage() {
               <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
               <TableHead>Skills</TableHead>
+              <TableHead>Average Rating</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -202,6 +259,7 @@ export default function WorkerManagementPage() {
                 <TableCell>{worker.email}</TableCell>
                 <TableCell>{worker.phone}</TableCell>
                 <TableCell>{worker.skills?.join(', ')}</TableCell>
+                <TableCell>{renderStars(workerRatings.get(worker.id))}</TableCell>
               </TableRow>
             ))}
           </TableBody>
