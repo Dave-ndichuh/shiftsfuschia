@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "Agency": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Agency",
+      "type": "object",
+      "description": "Represents an agency managing workers and connecting with clients.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Agency entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the agency."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the agency.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the agency."
+        },
+        "address": {
+          "type": "string",
+          "description": "Address of the agency."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "Worker": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Worker",
+      "type": "object",
+      "description": "Represents a worker employed by an agency.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Worker entity."
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency. (Relationship: Agency 1:N Worker)"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the worker."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the worker."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the worker.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the worker."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Skills that worker can perform",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "agencyId",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    },
+    "Client": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Client",
+      "type": "object",
+      "description": "Represents a client facility that requires workers.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Client entity."
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency. (Relationship: Agency 1:N Client)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the client facility."
+        },
+        "address": {
+          "type": "string",
+          "description": "Address of the client facility."
+        },
+        "contactPerson": {
+          "type": "string",
+          "description": "Contact person at the client facility."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Email address of the contact person.",
+          "format": "email"
+        },
+        "contactPhone": {
+          "type": "string",
+          "description": "Phone number of the contact person."
+        }
+      },
+      "required": [
+        "id",
+        "agencyId",
+        "name",
+        "address"
+      ]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a specific task assigned to a worker at a client facility.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reference to Client. (Relationship: Client 1:N Task)"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to Worker. (Relationship: Worker 1:N Task)"
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency. (Relationship: Agency 1:N Task)"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the task."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Scheduled start time of the task.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Scheduled end time of the task.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the task (e.g., scheduled, in progress, completed)."
+        }
+      },
+      "required": [
+        "id",
+        "clientId",
+        "workerId",
+        "agencyId",
+        "description",
+        "startTime",
+        "endTime",
+        "status"
+      ]
+    },
+    "Timesheet": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Timesheet",
+      "type": "object",
+      "description": "Represents a timesheet for a worker's completed tasks.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Timesheet entity."
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to Worker. (Relationship: Worker 1:N Timesheet)"
+        },
+        "agencyId": {
+          "type": "string",
+          "description": "Reference to Agency. (Relationship: Agency 1:N Timesheet)"
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Reference to Task. (Relationship: Task 1:N Timesheet)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Actual start time of the task.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Actual end time of the task.",
+          "format": "date-time"
+        },
+        "hoursWorked": {
+          "type": "number",
+          "description": "Number of hours worked on the task."
+        },
+        "approved": {
+          "type": "boolean",
+          "description": "Indicates whether the timesheet has been approved."
+        }
+      },
+      "required": [
+        "id",
+        "workerId",
+        "agencyId",
+        "taskId",
+        "startTime",
+        "endTime",
+        "hoursWorked",
+        "approved"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/agencies/{agencyId}",
+        "definition": {
+          "entityName": "Agency",
+          "schema": {
+            "$ref": "#/backend/entities/Agency"
+          },
+          "description": "Stores agency profiles. Agencies can manage their own profiles.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/agencies/{agencyId}/workers/{workerId}",
+        "definition": {
+          "entityName": "Worker",
+          "schema": {
+            "$ref": "#/backend/entities/Worker"
+          },
+          "description": "Stores worker profiles associated with an agency. Includes denormalized 'agencyId' for authorization independence.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "workerId",
+              "description": "Unique identifier for the worker."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/agencies/{agencyId}/clients/{clientId}",
+        "definition": {
+          "entityName": "Client",
+          "schema": {
+            "$ref": "#/backend/entities/Client"
+          },
+          "description": "Stores client profiles associated with an agency. Includes denormalized 'agencyId' for authorization independence.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "clientId",
+              "description": "Unique identifier for the client."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/agencies/{agencyId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Stores tasks associated with an agency, a worker and a client. Includes denormalized 'agencyId', 'workerId', and 'clientId' for authorization independence.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "taskId",
+              "description": "Unique identifier for the task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/agencies/{agencyId}/timesheets/{timesheetId}",
+        "definition": {
+          "entityName": "Timesheet",
+          "schema": {
+            "$ref": "#/backend/entities/Timesheet"
+          },
+          "description": "Stores timesheets associated with an agency, a worker and a task. Includes denormalized 'agencyId', 'workerId', and 'taskId' for authorization independence.",
+          "params": [
+            {
+              "name": "agencyId",
+              "description": "Unique identifier for the agency."
+            },
+            {
+              "name": "timesheetId",
+              "description": "Unique identifier for the timesheet."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to manage agencies, workers, clients, tasks, and timesheets, focusing on authorization independence, clarity, and scalability. We leverage path-based ownership and denormalization to achieve secure and efficient data access. This design enables atomic operations and simplifies security rules, adhering to DBAC principles (Database-Based Access Control).\n\n*   **Authorization Independence:** The `agencyId` is duplicated in `workers`, `clients`, `tasks`, and `timesheets` collections to avoid using `get()` calls in security rules. This ensures that authorization checks within these collections do not rely on parent document data, enabling atomic operations.\n*   **Structural Segregation:** Each collection (`agencies`, `workers`, `clients`, `tasks`, `timesheets`) contains documents with homogeneous security needs, simplifying security rule management.\n*   **Access Modeling:**\n    *   The data structure uses path-based ownership for entities associated with an agency, `/agencies/{agencyId}/workers/{workerId}`.\n    *   The `Task` object includes all the data needed for filtering related to `workerId`, `clientId`, and `agencyId`. This approach uses denormalization to ensure Authorization Independence.\n    *   The `Timesheet` object includes `workerId`, `taskId`, and `agencyId`, it uses denormalization to ensure Authorization Independence.\n*   **QAPs (Rules are not Filters):** Secure list operations are supported by segregating data based on agency ownership via path-based access. Security rules can efficiently validate `agencyId` to allow listing only resources belonging to the agency.\n\nThis structure supports the application's core features, including user authentication, scheduling, real-time communication, automated timesheets, and reporting, while maintaining a high standard of security and debuggability."
+  }
+}

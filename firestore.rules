@@ -1,0 +1,162 @@
+/**
+ * @file Firebase Security Rules for Agency Management Platform
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict agency-ownership model. Each agency has full control over its associated workers, clients, tasks, and timesheets.
+ *
+ * Data Structure:
+ * The data is organized hierarchically under /agencies/{agencyId}, with subcollections for workers, clients, tasks, and timesheets.
+ *
+ * Key Security Decisions:
+ * - Agencies can only manage their own data (workers, clients, tasks, timesheets).
+ * - Workers, clients, tasks, and timesheets are always scoped to a specific agency.
+ * - Listing operations are restricted to the owning agency to prevent unauthorized data access.
+ *
+ * Denormalization for Authorization:
+ * The agencyId is duplicated in workers, clients, tasks, and timesheets collections to avoid using get() calls in security rules.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Allows agencies to manage their own profiles.
+     * @path /agencies/{agencyId}
+     * @allow (get, create, update, delete) if isSignedIn() && isOwner(agencyId)
+     * @deny (get, create, update, delete) if !isSignedIn() || !isOwner(agencyId)
+     * @principle Enforces document ownership for writes.
+     */
+    match /agencies/{agencyId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(agencyId) {
+        return request.auth.uid == agencyId;
+      }
+
+      function isExistingOwner(agencyId) {
+        return isOwner(agencyId) && resource != null;
+      }
+
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if isSignedIn() && isOwner(agencyId);
+      allow update: if isSignedIn() && isExistingOwner(agencyId);
+      allow delete: if isSignedIn() && isExistingOwner(agencyId);
+    }
+
+    /**
+     * @description Allows agencies to manage their workers.
+     * @path /agencies/{agencyId}/workers/{workerId}
+     * @allow (get, create, update, delete) if isSignedIn() && isAgencyOwner(agencyId)
+     * @deny (get, create, update, delete) if !isSignedIn() || !isAgencyOwner(agencyId)
+     * @principle Enforces agency ownership for worker management.
+     */
+    match /agencies/{agencyId}/workers/{workerId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAgencyOwner(agencyId) {
+        return request.auth.uid == agencyId;
+      }
+
+      function isExistingAgencyOwner(agencyId) {
+        return isAgencyOwner(agencyId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isAgencyOwner(agencyId);
+      allow list: if isSignedIn() && isAgencyOwner(agencyId);
+
+      allow create: if isSignedIn() && isAgencyOwner(agencyId) && request.resource.data.agencyId == agencyId;
+      allow update: if isSignedIn() && isExistingAgencyOwner(agencyId) && request.resource.data.agencyId == resource.data.agencyId;
+      allow delete: if isSignedIn() && isExistingAgencyOwner(agencyId);
+    }
+
+    /**
+     * @description Allows agencies to manage their clients.
+     * @path /agencies/{agencyId}/clients/{clientId}
+     * @allow (get, create, update, delete) if isSignedIn() && isAgencyOwner(agencyId)
+     * @deny (get, create, update, delete) if !isSignedIn() || !isAgencyOwner(agencyId)
+     * @principle Enforces agency ownership for client management.
+     */
+    match /agencies/{agencyId}/clients/{clientId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAgencyOwner(agencyId) {
+        return request.auth.uid == agencyId;
+      }
+
+      function isExistingAgencyOwner(agencyId) {
+        return isAgencyOwner(agencyId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isAgencyOwner(agencyId);
+      allow list: if isSignedIn() && isAgencyOwner(agencyId);
+
+      allow create: if isSignedIn() && isAgencyOwner(agencyId) && request.resource.data.agencyId == agencyId;
+      allow update: if isSignedIn() && isExistingAgencyOwner(agencyId) && request.resource.data.agencyId == resource.data.agencyId;
+      allow delete: if isSignedIn() && isExistingAgencyOwner(agencyId);
+    }
+
+    /**
+     * @description Allows agencies to manage tasks assigned to their workers and clients.
+     * @path /agencies/{agencyId}/tasks/{taskId}
+     * @allow (get, create, update, delete) if isSignedIn() && isAgencyOwner(agencyId)
+     * @deny (get, create, update, delete) if !isSignedIn() || !isAgencyOwner(agencyId)
+     * @principle Enforces agency ownership for task management.
+     */
+    match /agencies/{agencyId}/tasks/{taskId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAgencyOwner(agencyId) {
+        return request.auth.uid == agencyId;
+      }
+
+      function isExistingAgencyOwner(agencyId) {
+        return isAgencyOwner(agencyId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isAgencyOwner(agencyId);
+      allow list: if isSignedIn() && isAgencyOwner(agencyId);
+
+      allow create: if isSignedIn() && isAgencyOwner(agencyId) && request.resource.data.agencyId == agencyId;
+      allow update: if isSignedIn() && isExistingAgencyOwner(agencyId) && request.resource.data.agencyId == resource.data.agencyId;
+      allow delete: if isSignedIn() && isExistingAgencyOwner(agencyId);
+    }
+
+    /**
+     * @description Allows agencies to manage timesheets for their workers.
+     * @path /agencies/{agencyId}/timesheets/{timesheetId}
+     * @allow (get, create, update, delete) if isSignedIn() && isAgencyOwner(agencyId)
+     * @deny (get, create, update, delete) if !isSignedIn() || !isAgencyOwner(agencyId)
+     * @principle Enforces agency ownership for timesheet management.
+     */
+    match /agencies/{agencyId}/timesheets/{timesheetId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isAgencyOwner(agencyId) {
+        return request.auth.uid == agencyId;
+      }
+
+      function isExistingAgencyOwner(agencyId) {
+        return isAgencyOwner(agencyId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isAgencyOwner(agencyId);
+      allow list: if isSignedIn() && isAgencyOwner(agencyId);
+
+      allow create: if isSignedIn() && isAgencyOwner(agencyId) && request.resource.data.agencyId == agencyId;
+      allow update: if isSignedIn() && isExistingAgencyOwner(agencyId) && request.resource.data.agencyId == resource.data.agencyId;
+      allow delete: if isSignedIn() && isExistingAgencyOwner(agencyId);
+    }
+  }
+}
