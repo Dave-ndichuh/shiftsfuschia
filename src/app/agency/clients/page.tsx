@@ -24,11 +24,9 @@ import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebas
 import { collection, setDoc, doc } from 'firebase/firestore';
 import { Client } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export default function ClientPortalPage() {
@@ -55,60 +53,46 @@ export default function ClientPortalPage() {
     error,
   } = useCollection<Client>(clientsCollection);
 
-   const handleAddClient = async () => {
-    if (!clientsCollection || !user || !firestore) return;
+  const handleAddClient = async () => {
+    if (!clientsCollection || !user) return;
 
-    // This is a temporary password. The user will be forced to change it on first login.
-    const tempPassword = Math.random().toString(36).slice(-8);
-
+    const clientId = uuidv4();
+    const clientData = {
+      id: clientId,
+      agencyId: user.uid,
+      name: newClient.name,
+      address: newClient.address,
+      contactPerson: newClient.contactPerson,
+      contactEmail: newClient.contactEmail,
+      contactPhone: newClient.contactPhone,
+    };
+    
     try {
-        const auth = getAuth();
-        // Create the user in Firebase Auth
-        const userCredential = await createUserWithEmailAndPassword(auth, newClient.contactEmail, tempPassword);
-        const newClientUser = userCredential.user;
+      await setDoc(doc(clientsCollection, clientId), clientData);
+      
+      const auth = getAuth();
+      const actionCodeSettings = {
+        url: `${window.location.origin}/login`,
+        handleCodeInApp: true,
+      };
 
-        // Now create the client profile document in Firestore
-        const clientData: Client = {
-            id: newClientUser.uid, // Use the auth UID as the document ID
-            agencyId: user.uid,
-            name: newClient.name,
-            address: newClient.address,
-            contactPerson: newClient.contactPerson,
-            contactEmail: newClient.contactEmail,
-            contactPhone: newClient.contactPhone,
-        };
+      await sendSignInLinkToEmail(auth, newClient.contactEmail, actionCodeSettings);
+      window.localStorage.setItem('emailForSignIn', newClient.contactEmail);
+      
+      toast({
+        title: "Client Added & Invite Sent",
+        description: `An invitation email has been sent to ${newClient.contactEmail}.`,
+      });
 
-        const clientDocRef = doc(firestore, 'agencies', user.uid, 'clients', newClientUser.uid);
-
-        setDoc(clientDocRef, clientData)
-            .then(() => {
-                toast({
-                    title: "Client Added Successfully",
-                    description: `An account has been created for ${newClient.contactEmail}. Temporary Password: ${tempPassword}`,
-                });
-                setIsAddClientDialogOpen(false);
-                setNewClient({ name: '', address: '', contactPerson: '', contactEmail: '', contactPhone: '' });
-            })
-            .catch((e) => {
-                console.error("Error creating client profile:", e);
-                // Even though the auth user was created, the firestore doc failed.
-                // For now, we'll show an error. A more robust solution might delete the auth user.
-                 errorEmitter.emit(
-                    'permission-error',
-                    new FirestorePermissionError({
-                        path: clientDocRef.path,
-                        operation: 'create',
-                        requestResourceData: clientData
-                    })
-                );
-            });
+      setIsAddClientDialogOpen(false);
+      setNewClient({ name: '', address: '', contactPerson: '', contactEmail: '', contactPhone: '' });
 
     } catch (error: any) {
-        console.error("Error creating client auth user:", error);
+       console.error("Error adding client or sending email:", error);
         toast({
             variant: "destructive",
-            title: "Failed to Create Client",
-            description: error.message || "Could not create the client's account. The email might already be in use.",
+            title: "Failed to Add Client",
+            description: error.message,
         });
     }
   };
@@ -127,7 +111,7 @@ export default function ClientPortalPage() {
           <DialogHeader>
             <DialogTitle>Add New Client</DialogTitle>
             <DialogDescription>
-              Enter the details of the new client to add them to your agency. They will receive an email with a temporary password.
+              Enter the details of the new client and we will send them an email to set up their account.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">

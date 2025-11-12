@@ -21,10 +21,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, query, where } from 'firebase/firestore';
 import { Worker, Feedback, Certification } from '@/lib/types';
 import { PlusCircle, Star, Award, BadgeCheck } from 'lucide-react';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -33,8 +33,6 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export default function WorkerManagementPage() {
@@ -124,55 +122,47 @@ export default function WorkerManagementPage() {
 
 
   const handleAddWorker = async () => {
-    if (!workersCollection || !user || !firestore) return;
-    
-    const tempPassword = Math.random().toString(36).slice(-8);
+    if (!workersCollection || !user) return;
+
+    const workerId = uuidv4();
+
+    const workerData: Worker = {
+      id: workerId,
+      agencyId: user.uid,
+      firstName: newWorker.firstName,
+      lastName: newWorker.lastName,
+      email: newWorker.email,
+      phone: newWorker.phone,
+      skills: newWorker.skills.split(',').map(s => s.trim()).filter(Boolean),
+      hourlyRate: Number(newWorker.hourlyRate) || 0,
+    };
 
     try {
-        const auth = getAuth();
-        const userCredential = await createUserWithEmailAndPassword(auth, newWorker.email, tempPassword);
-        const newWorkerUser = userCredential.user;
+      await setDoc(doc(workersCollection, workerId), workerData);
+      
+      const auth = getAuth();
+      const actionCodeSettings = {
+        url: `${window.location.origin}/login`,
+        handleCodeInApp: true,
+      };
 
-        const workerData: Worker = {
-            id: newWorkerUser.uid,
-            agencyId: user.uid,
-            firstName: newWorker.firstName,
-            lastName: newWorker.lastName,
-            email: newWorker.email,
-            phone: newWorker.phone,
-            skills: newWorker.skills.split(',').map(s => s.trim()).filter(Boolean),
-            hourlyRate: Number(newWorker.hourlyRate) || 0,
-        };
+      await sendSignInLinkToEmail(auth, newWorker.email, actionCodeSettings);
+      window.localStorage.setItem('emailForSignIn', newWorker.email);
 
-        const workerDocRef = doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid);
-        
-        setDoc(workerDocRef, workerData)
-          .then(() => {
-            toast({
-                title: "Worker Added",
-                description: `Account created for ${newWorker.email}. Temporary Password: ${tempPassword}`,
-            });
-            setIsAddWorkerDialogOpen(false);
-            setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
-          })
-          .catch((e) => {
-            console.error("Error creating worker profile:", e);
-             errorEmitter.emit(
-                'permission-error',
-                new FirestorePermissionError({
-                    path: workerDocRef.path,
-                    operation: 'create',
-                    requestResourceData: workerData
-                })
-            );
-          });
+      toast({
+        title: "Worker Added & Invite Sent",
+        description: `An invitation email has been sent to ${newWorker.email}.`,
+      });
+
+      setIsAddWorkerDialogOpen(false);
+      setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
     } catch (error: any) {
-        console.error("Error creating worker auth user:", error);
-        toast({
-            variant: "destructive",
-            title: "Failed to Create Worker",
-            description: error.message || "Could not create worker account. The email might already be in use.",
-        });
+      console.error("Error adding worker or sending email:", error);
+      toast({
+        variant: "destructive",
+        title: "Failed to Add Worker",
+        description: error.message,
+      });
     }
   };
 
@@ -247,7 +237,7 @@ export default function WorkerManagementPage() {
           <DialogHeader>
             <DialogTitle>Add New Worker</DialogTitle>
             <DialogDescription>
-              Enter the details of the new worker to add them to your agency. They will receive an email with a temporary password.
+              Enter the details of the new worker and we will send them an email to set up their account.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -440,5 +430,3 @@ export default function WorkerManagementPage() {
     </div>
   );
 }
-
-    

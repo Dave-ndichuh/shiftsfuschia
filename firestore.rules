@@ -23,8 +23,12 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function isWorkerOfAgency(agencyId) {
-      return exists(/databases/$(database)/documents/agencies/$(agencyId)/workers/$(request.auth.uid));
+    function isWorker() {
+        return exists(/databases/$(database)/documents/workers/$(request.auth.uid));
+    }
+    
+    function isClient() {
+        return exists(/databases/$(database)/documents/clients/$(request.auth.uid));
     }
 
     /**
@@ -44,9 +48,7 @@ service cloud.firestore {
      * - Authenticated users (workers) can read their own profile.
      */
     match /agencies/{agencyId}/workers/{workerId} {
-      allow read, list: if isSignedIn() && request.auth.uid == agencyId;
-      allow create: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
-      allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
+      allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
 
     /**
@@ -55,9 +57,7 @@ service cloud.firestore {
      * - Authenticated users (clients) can read their own profile.
      */
     match /agencies/{agencyId}/clients/{clientId} {
-       allow read, list: if isSignedIn() && request.auth.uid == agencyId;
-       allow create: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
-       allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
+       allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
 
     /**
@@ -66,8 +66,8 @@ service cloud.firestore {
      * - Assigned workers and clients can view tasks relevant to them.
      */
     match /agencies/{agencyId}/tasks/{taskId} {
-      allow read, list: if isSignedIn() && (request.auth.uid == agencyId || isWorkerOfAgency(agencyId));
-      allow create: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+      allow read, list: if isSignedIn() && (request.auth.uid == agencyId || get(/databases/$(database)/documents/agencies/$(agencyId)/tasks/$(taskId)).data.workerId == request.auth.uid || get(/databases/$(database)/documents/agencies/$(agencyId)/tasks/$(taskId)).data.clientId == request.auth.uid);
+      allow create: if isSignedIn() && request.auth.uid == agencyId;
       allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
 
@@ -77,9 +77,8 @@ service cloud.firestore {
      * - Workers can create and view their own timesheets.
      */
     match /agencies/{agencyId}/timesheets/{timesheetId} {
-      allow read, list: if isSignedIn() && (request.auth.uid == agencyId || (isWorkerOfAgency(agencyId) && get(/databases/$(database)/documents/agencies/$(agencyId)/timesheets/$(timesheetId)).data.workerId == request.auth.uid));
-      allow create: if isSignedIn() && isWorkerOfAgency(agencyId) && request.resource.data.workerId == request.auth.uid && request.resource.data.agencyId == agencyId;
-      allow update, delete: if isSignedIn() && request.auth.uid == agencyId;
+      allow read, list, update, delete: if isSignedIn() && request.auth.uid == agencyId;
+      allow create: if isSignedIn() && get(/databases/$(database)/documents/agencies/$(agencyId)/timesheets/$(timesheetId)).data.workerId == request.auth.uid;
     }
 
     /**

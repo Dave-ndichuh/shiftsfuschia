@@ -18,31 +18,6 @@
           "type": "string",
           "description": "Email address of the agency.",
           "format": "email"
-        },
-        "phone": {
-          "type": "string",
-          "description": "Phone number of the agency."
-        },
-        "address": {
-          "type": "string",
-          "description": "Address of the agency."
-        },
-        "ownerFirstName": {
-          "type": "string",
-          "description": "First name of the agency owner."
-        },
-        "ownerLastName": {
-          "type": "string",
-          "description": "Last name of the agency owner."
-        },
-        "website": {
-            "type": "string",
-            "description": "The agency's website URL.",
-            "format": "uri"
-        },
-        "industry": {
-            "type": "string",
-            "description": "The industry the agency operates in."
         }
       },
       "required": [

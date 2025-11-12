@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, useEffect } from 'react';
 import { useUser } from '@/firebase';
-import { signInWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { signInWithEmailAndPassword, getAuth, isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
@@ -33,6 +33,36 @@ export default function LoginPage() {
       router.replace('/dashboard');
     }
   }, [user, isUserLoading, router]);
+  
+  useEffect(() => {
+    // Handle the case where a user clicks a sign-in link
+    const auth = getAuth();
+    if (isSignInWithEmailLink(auth, window.location.href)) {
+      let email = window.localStorage.getItem('emailForSignIn');
+      if (!email) {
+        email = window.prompt('Please provide your email for confirmation');
+      }
+      if (email) {
+        signInWithEmailLink(auth, email, window.location.href)
+          .then((result) => {
+            window.localStorage.removeItem('emailForSignIn');
+            // The user is signed in. The onAuthStateChanged listener will redirect.
+            if(result.user.metadata.creationTime === result.user.metadata.lastSignInTime) {
+                router.push('/reset-password');
+            }
+          })
+          .catch((error) => {
+            setError(error.message);
+            toast({
+                variant: "destructive",
+                title: "Sign In Failed",
+                description: error.message,
+            });
+          });
+      }
+    }
+  }, [router, toast]);
+
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,15 +104,7 @@ export default function LoginPage() {
               />
             </div>
             <div className="grid gap-2">
-              <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    href="/forgot-password"
-                    className="ml-auto inline-block text-sm underline"
-                  >
-                    Forgot your password?
-                  </Link>
-                </div>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
