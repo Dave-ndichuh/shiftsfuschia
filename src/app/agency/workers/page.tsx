@@ -33,6 +33,8 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export default function WorkerManagementPage() {
@@ -124,44 +126,52 @@ export default function WorkerManagementPage() {
   const handleAddWorker = async () => {
     if (!workersCollection || !user || !firestore) return;
     
-    const tempPassword = uuidv4();
+    const tempPassword = Math.random().toString(36).slice(-8);
 
     try {
         const auth = getAuth();
         const userCredential = await createUserWithEmailAndPassword(auth, newWorker.email, tempPassword);
         const newWorkerUser = userCredential.user;
 
-        const workerData = {
-            ...newWorker,
-            agencyId: user.uid,
+        const workerData: Worker = {
             id: newWorkerUser.uid,
-            skills: newWorker.skills.split(',').map(s => s.trim()),
+            agencyId: user.uid,
+            firstName: newWorker.firstName,
+            lastName: newWorker.lastName,
+            email: newWorker.email,
+            phone: newWorker.phone,
+            skills: newWorker.skills.split(',').map(s => s.trim()).filter(Boolean),
             hourlyRate: Number(newWorker.hourlyRate) || 0,
         };
 
-        await setDoc(doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid), workerData);
+        const workerDocRef = doc(firestore, 'agencies', user.uid, 'workers', newWorkerUser.uid);
         
-        toast({
-            title: "Worker Added",
-            description: `Email: ${newWorker.email}, Temp Password: ${tempPassword}`,
-        });
-
-        setIsAddWorkerDialogOpen(false);
-        setNewWorker({
-            firstName: '',
-            lastName: '',
-            email: '',
-            phone: '',
-            skills: '',
-            hourlyRate: 0,
-        });
-
+        setDoc(workerDocRef, workerData)
+          .then(() => {
+            toast({
+                title: "Worker Added",
+                description: `Account created for ${newWorker.email}. Temporary Password: ${tempPassword}`,
+            });
+            setIsAddWorkerDialogOpen(false);
+            setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
+          })
+          .catch((e) => {
+            console.error("Error creating worker profile:", e);
+             errorEmitter.emit(
+                'permission-error',
+                new FirestorePermissionError({
+                    path: workerDocRef.path,
+                    operation: 'create',
+                    requestResourceData: workerData
+                })
+            );
+          });
     } catch (error: any) {
-        console.error("Error creating worker:", error);
+        console.error("Error creating worker auth user:", error);
         toast({
             variant: "destructive",
-            title: "Error",
-            description: error.message,
+            title: "Failed to Create Worker",
+            description: error.message || "Could not create worker account. The email might already be in use.",
         });
     }
   };
@@ -430,4 +440,3 @@ export default function WorkerManagementPage() {
     </div>
   );
 }
-
