@@ -1,0 +1,51 @@
+
+export type Agency = {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string;
+    address?: string;
+};
+
+export type Worker = {
+    id: string;
+    agencyId: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    skills?: string[];
+};
+
+export type Client = {
+    id: string;
+    agencyId: string;
+    name: string;
+    address: string;
+    contactPerson?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+};
+
+export type Task = {
+    id: string;
+    clientId: string;
+    workerId: string;
+    agencyId: string;
+    description: string;
+    startTime: string; 
+    endTime: string;
+    status: 'scheduled' | 'in progress' | 'completed';
+};
+
+export type Timesheet = {
+    id: string;
+    workerId: string;
+    agencyId: string;
+    taskId: string;
+    startTime: string;
+    endTime: string;
+    hoursWorked: number;
+    approved: boolean;
+};
+    

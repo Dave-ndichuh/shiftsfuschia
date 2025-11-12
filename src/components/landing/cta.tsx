@@ -1,6 +1,10 @@
+'use client';
 import { Button } from "@/components/ui/button";
+import { useRouter } from "next/navigation";
+
 
 export function Cta() {
+  const router = useRouter();
   return (
     <section id="cta" className="py-20 sm:py-32">
       <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -17,7 +21,7 @@ export function Cta() {
             <p className="mt-4 text-lg text-muted-foreground">
               Join Active Shifts today and experience the future of workforce management. Get started for free, no credit card required.
             </p>
-            <Button size="lg" className="mt-8" variant="accent">
+            <Button size="lg" className="mt-8" variant="accent" onClick={() => router.push('/signup')}>
               Get Started for Free
             </Button>
           </div>

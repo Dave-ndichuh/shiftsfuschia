@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Briefcase, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useRouter } from "next/navigation";
 
 const navLinks = [
   { href: "#features", label: "Features" },
@@ -15,6 +16,7 @@ const navLinks = [
 export function Header() {
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const router = useRouter();
 
   React.useEffect(() => {
     const handleScroll = () => {
@@ -54,8 +56,8 @@ export function Header() {
             ))}
           </nav>
           <div className="hidden md:flex items-center space-x-2">
-            <Button variant="ghost">Log In</Button>
-            <Button variant="accent">Get Started</Button>
+            <Button variant="ghost" onClick={() => router.push('/login')}>Log In</Button>
+            <Button variant="accent" onClick={() => router.push('/signup')}>Get Started</Button>
           </div>
           <div className="flex items-center md:hidden">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
@@ -92,8 +94,8 @@ export function Header() {
                     ))}
                   </nav>
                   <div className="mt-auto space-y-2 border-t pt-4">
-                      <Button variant="outline" className="w-full">Log In</Button>
-                      <Button variant="accent" className="w-full">Get Started</Button>
+                      <Button variant="outline" className="w-full" onClick={() => {router.push('/login'); setIsMobileMenuOpen(false)}}>Log In</Button>
+                      <Button variant="accent" className="w-full" onClick={() => {router.push('/signup'); setIsMobileMenuOpen(false)}}>Get Started</Button>
                   </div>
                 </div>
               </SheetContent>
