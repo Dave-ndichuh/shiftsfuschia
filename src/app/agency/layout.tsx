@@ -23,6 +23,7 @@ import {
   HardHat,
   HeartHandshake,
   Wrench,
+  FileText,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -49,6 +50,11 @@ const menuItems = [
     href: '/agency/equipment',
     label: 'Equipment',
     icon: Wrench,
+  },
+   {
+    href: '/agency/billing',
+    label: 'Billing',
+    icon: FileText,
   },
   {
     href: '/agency/analytics',
@@ -131,5 +137,3 @@ export default function AgencyLayout({
     </SidebarProvider>
   );
 }
-
-    

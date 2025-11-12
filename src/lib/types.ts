@@ -51,6 +51,7 @@ export type Timesheet = {
     endTime: string;
     hoursWorked: number;
     approved: boolean;
+    invoiced?: boolean; // To track if it has been included in an invoice
 };
     
 export type Feedback = {
@@ -86,3 +87,14 @@ export type Equipment = {
     nextMaintenance?: string;
     status: 'Available' | 'In Use' | 'Under Maintenance';
 };
+
+export type Invoice = {
+    id: string;
+    agencyId: string;
+    clientId: string;
+    timesheetIds: string[];
+    totalAmount: number;
+    status: 'Draft' | 'Sent' | 'Paid';
+    issueDate: string;
+    dueDate: string;
+}

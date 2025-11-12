@@ -87,6 +87,14 @@ service cloud.firestore {
     }
 
     /**
+     * @description Invoices Subcollection
+     * - Only the owning agency can manage its invoices.
+     */
+    match /agencies/{agencyId}/invoices/{invoiceId} {
+        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId;
+    }
+
+    /**
      * @description Feedback Subcollection
      * - Clients can create feedback for their own tasks.
      * - Agencies can read all feedback within their agency.
@@ -117,4 +125,3 @@ service cloud.firestore {
     }
   }
 }
-    
