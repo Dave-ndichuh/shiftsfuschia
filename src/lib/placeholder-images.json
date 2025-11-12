@@ -19,6 +19,12 @@
       "imageHint": "worker phone"
     },
     {
+      "id": "clients-image",
+      "description": "A client manager reviewing service progress on a tablet in a facility.",
+      "imageUrl": "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxidXNpbmVzcyUyMG1lZXRpbmd8ZW58MHx8fHwxNzYzODM1MTM3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "client meeting"
+    },
+    {
       "id": "feature-scheduling",
       "description": "A digital calendar interface showing scheduled shifts.",
       "imageUrl": "https://images.unsplash.com/photo-1642359085898-d9fde39507c9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYWxlbmRhciUyMHNjaGVkdWxlfGVufDB8fHx8MTc2Mjg3NjU2OXww&ixlib=rb-4.1.0&q=80&w=1080",
