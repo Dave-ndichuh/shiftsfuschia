@@ -36,6 +36,7 @@ export type Task = {
     startTime: string; 
     endTime: string;
     status: 'scheduled' | 'in progress' | 'completed';
+    requiredSkills?: string[];
 };
 
 export type Timesheet = {
