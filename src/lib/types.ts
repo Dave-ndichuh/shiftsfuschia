@@ -1,7 +1,14 @@
 
 import { z } from 'zod';
 
-export type UserRole = 'agency' | 'worker' | 'client';
+// This is the structure of the /users/{uid} document
+export type UserRole = {
+    uid: string;
+    email: string;
+    role: 'agency' | 'worker' | 'client';
+    agencyId: string;  // For workers and clients, the agency they belong to. For agencies, their own ID.
+    entityId: string;  // The ID of the corresponding document (e.g., workerId, clientId) in the agency's subcollection.
+};
 
 export type Agency = {
     id: string;
@@ -142,6 +149,3 @@ export type WorkerMatch = z.infer<typeof WorkerMatchSchema>;
 
 export const MatchWorkerOutputSchema = WorkerMatchSchema.nullable();
 export type MatchWorkerOutput = z.infer<typeof MatchWorkerOutputSchema>;
-
-
-

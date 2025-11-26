@@ -11,15 +11,18 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, useEffect, useCallback } from 'react';
 import { useUser } from '@/firebase';
-import { signInWithEmailAndPassword, getAuth, isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
+import { signInWithEmailAndPassword, getAuth, isSignInWithEmailLink, signInWithEmailLink, User } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
+import { collection, query, where, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { UserRole } from '@/lib/types';
+
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -29,9 +32,30 @@ export default function LoginPage() {
   const [emailLinkMode, setEmailLinkMode] = useState(false);
   
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+  
+  const updateUserRoleWithUID = async (user: User) => {
+    if (!user.email) return;
+
+    const userRolesRef = collection(firestore, 'users');
+    const q = query(userRolesRef, where('email', '==', user.email), where('uid', '==', null));
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+        const batch = writeBatch(firestore);
+        querySnapshot.forEach(docSnap => {
+            // Found a pre-created role document. Update it with the new UID.
+            const userRoleRef = doc(firestore, 'users', docSnap.id);
+            batch.update(userRoleRef, { uid: user.uid });
+        });
+        // A single user should only have one pre-created role, but we batch just in case.
+        await batch.commit();
+    }
+  };
+
 
   const processSignInLink = useCallback(async () => {
     const auth = getAuth();
@@ -42,16 +66,16 @@ export default function LoginPage() {
         try {
           const result = await signInWithEmailLink(auth, emailFromStorage, window.location.href);
           window.localStorage.removeItem('emailForSignIn');
+          
+          await updateUserRoleWithUID(result.user);
+
           toast({
             title: "Sign-in successful",
-            description: "You have been successfully signed in.",
+            description: "Welcome! Please create a password to secure your account.",
           });
-          // Redirect to set password on first login
-          if (result.user.metadata.creationTime === result.user.metadata.lastSignInTime) {
-            router.push('/reset-password');
-          } else {
-             // The useUser hook will handle redirection for subsequent logins.
-          }
+          
+          router.push('/reset-password');
+          
         } catch (error: any) {
           setError("The sign-in link is invalid or has expired. Please try again.");
           toast({
@@ -64,7 +88,7 @@ export default function LoginPage() {
         }
       } else {
         // Email not found, prompt user to enter it in the form.
-        setError("Please enter your email to complete the sign-in process. No password is required at this step.");
+        setError("Please enter your email to complete the sign-in process.");
         setIsProcessingLink(false);
       }
     } else {
@@ -75,7 +99,6 @@ export default function LoginPage() {
 
 
   useEffect(() => {
-    // If the user is loaded and exists, redirect them to the dashboard.
     if (user && !isUserLoading) {
       router.replace('/dashboard');
     }
@@ -95,13 +118,16 @@ export default function LoginPage() {
        try {
         const result = await signInWithEmailLink(auth, email, window.location.href);
         window.localStorage.removeItem('emailForSignIn');
-         toast({
-            title: "Sign-in successful",
-            description: "You have been successfully signed in.",
-          });
-        if (result.user.metadata.creationTime === result.user.metadata.lastSignInTime) {
-          router.push('/reset-password');
-        }
+        
+        await updateUserRoleWithUID(result.user);
+
+        toast({
+          title: "Sign-in successful",
+          description: "Welcome! Please create a password to secure your account.",
+        });
+        
+        router.push('/reset-password');
+
       } catch (error: any) {
         setError(error.message);
         toast({ variant: "destructive", title: "Sign In Failed", description: "The sign-in link is invalid or has expired."});
@@ -111,7 +137,6 @@ export default function LoginPage() {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged via useUser hook will handle the redirect to /dashboard
     } catch (error: any) {
       setError(error.message);
       toast({
@@ -148,7 +173,7 @@ export default function LoginPage() {
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
             {emailLinkMode
-              ? "Enter your email to complete sign-in."
+              ? "Confirm your email to complete sign-in."
               : "Enter your email below to login to your account."}
           </CardDescription>
         </CardHeader>
@@ -157,9 +182,9 @@ export default function LoginPage() {
              {emailLinkMode && (
                 <Alert>
                     <Info className="h-4 w-4" />
-                    <AlertTitle>Complete Your Sign-In</AlertTitle>
+                    <AlertTitle>Magic Link Sign-In</AlertTitle>
                     <AlertDescription>
-                        You've used a sign-in link. Please confirm your email below to proceed.
+                        You've used a special sign-in link. Please confirm your email below to proceed.
                     </AlertDescription>
                 </Alert>
             )}

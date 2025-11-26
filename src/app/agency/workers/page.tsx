@@ -21,8 +21,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, query, where } from 'firebase/firestore';
-import { Worker, Feedback, Certification } from '@/lib/types';
+import { collection, doc, setDoc, query, where, writeBatch } from 'firebase/firestore';
+import { Worker, Feedback, Certification, UserRole } from '@/lib/types';
 import { PlusCircle, Star, Award, BadgeCheck } from 'lucide-react';
 import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
@@ -124,10 +124,13 @@ export default function WorkerManagementPage() {
 
 
   const handleAddWorker = async () => {
-    if (!workersCollection || !user) return;
-
+    if (!firestore || !user) return;
+    
+    const batch = writeBatch(firestore);
     const workerId = uuidv4();
 
+    // 1. Create the Worker document
+    const workerRef = doc(firestore, 'agencies', user.uid, 'workers', workerId);
     const workerData: Worker = {
       id: workerId,
       agencyId: user.uid,
@@ -138,10 +141,19 @@ export default function WorkerManagementPage() {
       skills: newWorker.skills.split(',').map(s => s.trim()).filter(Boolean),
       hourlyRate: Number(newWorker.hourlyRate) || 0,
     };
-    
-    const workerRef = doc(workersCollection, workerId);
+    batch.set(workerRef, workerData);
 
-    setDoc(workerRef, workerData).then(async () => {
+    // 2. Pre-create a user role document. This will be matched by email on first login.
+    const userRoleRef = doc(collection(firestore, 'users'));
+    const roleData: Partial<UserRole> = {
+      email: newWorker.email,
+      role: 'worker',
+      agencyId: user.uid,
+      entityId: workerId,
+    };
+    batch.set(userRoleRef, roleData);
+    
+    batch.commit().then(async () => {
        const auth = getAuth();
         const actionCodeSettings = {
             url: `${window.location.origin}/login`,
@@ -159,9 +171,9 @@ export default function WorkerManagementPage() {
         setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
     }).catch(error => {
          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: workerRef.path,
-            operation: 'create',
-            requestResourceData: workerData
+            path: `agencies/${user.uid}/workers`,
+            operation: 'write',
+            requestResourceData: {worker: workerData, role: roleData}
         }));
     });
   };
@@ -202,20 +214,19 @@ export default function WorkerManagementPage() {
 
   const renderStars = (rating: number | undefined) => {
     if (rating === undefined) {
-      return <span className="text-muted-foreground">No ratings</span>;
+      return <span className="text-muted-foreground text-xs">No ratings</span>;
     }
     const fullStars = Math.floor(rating);
-    const halfStar = rating % 1 !== 0;
-    const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+    const halfStar = rating % 1 !== 0; // Not used for now, but available
+    const emptyStars = 5 - fullStars;
 
     return (
       <div className="flex items-center">
         {[...Array(fullStars)].map((_, i) => (
           <Star key={`full-${i}`} className="h-4 w-4 fill-primary text-primary" />
         ))}
-        {/* Not implementing half-star for simplicity, but showing empty ones */}
-        {[...Array(emptyStars + (halfStar ? 1: 0))].map((_, i) => (
-          <Star key={`empty-${i}`} className="h-4 w-4 text-muted-foreground" />
+        {[...Array(emptyStars)].map((_, i) => (
+          <Star key={`empty-${i}`} className="h-4 w-4 text-muted-foreground/50" />
         ))}
          <span className="text-xs text-muted-foreground ml-1">({rating.toFixed(1)})</span>
       </div>
@@ -395,22 +406,23 @@ export default function WorkerManagementPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Phone</TableHead>
+              <TableHead>Contact</TableHead>
               <TableHead>Hourly Rate</TableHead>
               <TableHead>Skills</TableHead>
-              <TableHead>Average Rating</TableHead>
+              <TableHead>Avg. Rating</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {workers.map((worker) => (
               <TableRow key={worker.id}>
-                <TableCell>
+                <TableCell className="font-medium">
                   {worker.firstName} {worker.lastName}
                 </TableCell>
-                <TableCell>{worker.email}</TableCell>
-                <TableCell>{worker.phone}</TableCell>
+                <TableCell>
+                    <div className="text-sm">{worker.email}</div>
+                    <div className="text-xs text-muted-foreground">{worker.phone}</div>
+                </TableCell>
                 <TableCell>${worker.hourlyRate?.toFixed(2) ?? 'N/A'}</TableCell>
                 <TableCell>
                     <div className="flex gap-1 flex-wrap max-w-xs">

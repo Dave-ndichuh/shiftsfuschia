@@ -19,8 +19,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAuth } from 'firebase/auth';
 import { useFirestore } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
-import { Agency } from '@/lib/types';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
+import { Agency, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Step, Stepper } from '@/components/ui/stepper';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -28,6 +28,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
 import { Steps as TourSteps } from 'intro.js-react';
 import { tourOptions, isTourRunning, endTour } from '@/lib/tour';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 
 const accountSchema = z
   .object({
@@ -109,13 +110,13 @@ export default function SignupPage() {
     setIsSubmitting(true);
     const auth = getAuth();
     try {
-      const userCredential = await initiateEmailSignUp(auth, data.email, data.password);
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
-      if (!user) {
-        throw new Error('User creation failed.');
-      }
-      
+      const batch = writeBatch(firestore);
+
+      // 1. Create the Agency document
+      const agencyRef = doc(firestore, 'agencies', user.uid);
       const agencyData: Agency = {
         id: user.uid,
         name: data.agencyName,
@@ -127,10 +128,20 @@ export default function SignupPage() {
         industry: data.industry,
         website: data.website || '',
       };
+      batch.set(agencyRef, agencyData);
 
-      const agencyRef = doc(firestore, 'agencies', user.uid);
-      
-      await setDoc(agencyRef, agencyData);
+      // 2. Create the UserRole document
+      const userRoleRef = doc(firestore, 'users', user.uid);
+      const userRoleData: UserRole = {
+        uid: user.uid,
+        email: user.email!,
+        role: 'agency',
+        agencyId: user.uid,
+        entityId: user.uid,
+      }
+      batch.set(userRoleRef, userRoleData);
+
+      await batch.commit();
       
       toast({
         title: 'Account Created!',

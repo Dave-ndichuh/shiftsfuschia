@@ -6,7 +6,7 @@ export default function WorkerPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/worker/notifications');
+    router.replace('/worker/timesheets');
   }, [router]);
 
   return null;

@@ -1,57 +1,59 @@
 'use client';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { getUserRole } from '@/lib/user-roles';
-import { useFirestore } from '@/firebase';
+import { useEffect } from 'react';
 import { UserRole } from '@/lib/types';
+import { doc } from 'firebase/firestore';
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
-  const [role, setRole] = useState<UserRole | null>(null);
-  const [isRoleLoading, setIsRoleLoading] = useState(true);
+
+  // Create a memoized reference to the user's role document
+  const userRoleRef = useMemoFirebase(() => 
+    user ? doc(firestore, 'users', user.uid) : null
+  , [firestore, user]);
+
+  // Use the useDoc hook to get the user's role
+  const { data: userRole, isLoading: isRoleLoading } = useDoc<UserRole>(userRoleRef);
 
   useEffect(() => {
-    if (isUserLoading || !firestore) return;
-
-    if (!user) {
+    // If user is not logged in and we're done checking, redirect to login
+    if (!isUserLoading && !user) {
       router.replace('/login');
       return;
     }
 
-    getUserRole(user.uid, firestore)
-      .then((userRole) => {
-        setRole(userRole);
-        setIsRoleLoading(false);
-      })
-      .catch(() => {
-        // Handle error, maybe redirect to an error page or login
-        setIsRoleLoading(false);
-        router.replace('/login');
-      });
-  }, [user, isUserLoading, router, firestore]);
+    // If we have the user but are still waiting for their role, do nothing yet
+    if (isUserLoading || isRoleLoading) {
+      return;
+    }
 
-  useEffect(() => {
-    if (isRoleLoading) return;
-
-    switch (role) {
-      case 'agency':
-        router.replace('/agency');
-        break;
-      case 'worker':
-        router.replace('/worker');
-        break;
-      case 'client':
-        router.replace('/client');
-        break;
-      default:
-        // If role is not determined, redirect to login as a fallback.
-        // This could also be a specific "role not assigned" page.
+    // Once we have the role, redirect to the correct portal
+    if (userRole?.role) {
+      switch (userRole.role) {
+        case 'agency':
+          router.replace('/agency');
+          break;
+        case 'worker':
+          router.replace('/worker');
+          break;
+        case 'client':
+          router.replace('/client');
+          break;
+        default:
+          // Fallback if role is unknown or not set
+          router.replace('/login');
+          break;
+      }
+    } else if (!isRoleLoading && user) {
+        // If role loading is finished and there's no role, they might be new
+        // or an error occurred. Send to login as a safe fallback.
         router.replace('/login');
     }
-  }, [role, isRoleLoading, router]);
+
+  }, [user, isUserLoading, userRole, isRoleLoading, router]);
 
   return (
     <div className="flex h-screen items-center justify-center">

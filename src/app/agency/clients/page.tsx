@@ -21,8 +21,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, setDoc, doc } from 'firebase/firestore';
-import { Client } from '@/lib/types';
+import { collection, setDoc, doc, writeBatch } from 'firebase/firestore';
+import { Client, UserRole } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
 import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
@@ -56,7 +56,7 @@ export default function ClientPortalPage() {
   } = useCollection<Client>(clientsCollection);
 
   const handleAddClient = async () => {
-    if (!clientsCollection || !user || !newClient.contactEmail || !newClient.name) {
+    if (!firestore || !user || !newClient.contactEmail || !newClient.name) {
         toast({
             variant: "destructive",
             title: "Missing Information",
@@ -64,13 +64,14 @@ export default function ClientPortalPage() {
         });
         return;
     }
+    
+    // This process invites a client. The client doesn't have an auth UID yet.
+    // We create a client record with a unique ID and a `users` record to pre-assign their role.
+    const clientId = uuidv4();
+    const batch = writeBatch(firestore);
 
-    // A client's ID *could* be their auth UID in the future, but for now, 
-    // we invite them and they don't have a UID yet. So we generate one.
-    // When they sign up, we'll need a way to associate their new UID with this client record.
-    // For now, we'll use a generated ID and invite them.
-    // The user role detection will have to be smart about this.
-    const clientId = uuidv4(); 
+    // 1. Create the Client document
+    const clientRef = doc(firestore, 'agencies', user.uid, 'clients', clientId);
     const clientData: Client = {
       id: clientId,
       agencyId: user.uid,
@@ -80,31 +81,38 @@ export default function ClientPortalPage() {
       contactEmail: newClient.contactEmail,
       contactPhone: newClient.contactPhone,
     };
-    
-    const clientRef = doc(clientsCollection, clientId);
+    batch.set(clientRef, clientData);
+
+    // 2. Pre-create a user role document. This will be matched by email on first login.
+    // The UID will be filled in later.
+    const userRoleRef = doc(collection(firestore, 'users')); // Let Firestore generate ID
+    const roleData: Partial<UserRole> = {
+      email: newClient.contactEmail,
+      role: 'client',
+      agencyId: user.uid, // The agency they belong to
+      entityId: clientId, // The ID of their client document
+    }
+    batch.set(userRoleRef, roleData);
     
     try {
-      await setDoc(clientRef, clientData);
-      
-      const auth = getAuth();
-      const actionCodeSettings = {
-        // URL must be whitelisted in the Firebase Console.
-        url: `${window.location.origin}/login`, 
-        handleCodeInApp: true,
-      };
+        await batch.commit();
 
-      // We store the email in local storage for the device that initiated the invite.
-      // This helps the login flow on the same device.
-      await sendSignInLinkToEmail(auth, newClient.contactEmail, actionCodeSettings);
-      window.localStorage.setItem('emailForSignIn', newClient.contactEmail);
-      
-      toast({
-        title: "Client Added & Invite Sent",
-        description: `An invitation email has been sent to ${newClient.contactEmail}.`,
-      });
+        const auth = getAuth();
+        const actionCodeSettings = {
+            url: `${window.location.origin}/login`, 
+            handleCodeInApp: true,
+        };
 
-      setIsAddClientDialogOpen(false);
-      setNewClient({ name: '', address: '', contactPerson: '', contactEmail: '', contactPhone: '' });
+        await sendSignInLinkToEmail(auth, newClient.contactEmail, actionCodeSettings);
+        window.localStorage.setItem('emailForSignIn', newClient.contactEmail);
+      
+        toast({
+            title: "Client Added & Invite Sent",
+            description: `An invitation email has been sent to ${newClient.contactEmail}.`,
+        });
+
+        setIsAddClientDialogOpen(false);
+        setNewClient({ name: '', address: '', contactPerson: '', contactEmail: '', contactPhone: '' });
 
     } catch (error: any) {
        console.error("Error adding client or sending email:", error);

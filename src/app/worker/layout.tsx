@@ -27,20 +27,15 @@ import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 
 const menuItems = [
+   {
+    href: '/worker/timesheets',
+    label: 'Dashboard',
+    icon: Hourglass,
+  },
   {
     href: '/worker/notifications',
     label: 'Job Notifications',
     icon: Bell,
-  },
-  {
-    href: '/worker/schedule',
-    label: 'Schedule Overview',
-    icon: Calendar,
-  },
-  {
-    href: '/worker/timesheets',
-    label: 'Time Tracking',
-    icon: Hourglass,
   },
   {
     href: '/worker/messaging',

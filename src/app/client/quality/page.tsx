@@ -6,9 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, query, where, collectionGroup } from 'firebase/firestore';
-import { Task, Worker, Feedback, Client } from '@/lib/types';
+import { Task, Worker, Feedback, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Star, MessageSquare } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
@@ -25,23 +25,20 @@ export default function QualityControlPage() {
     const [rating, setRating] = useState(0);
     const [review, setReview] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // We need to find the client record that corresponds to the logged-in user's email.
-    // This is because the client's auth UID is not the same as their Firestore document ID on creation.
-    const clientRecordQuery = useMemoFirebase(() => {
-        if (!firestore || !user?.email) return null;
-        return query(collectionGroup(firestore, 'clients'), where('contactEmail', '==', user.email), where('agencyId', '!=', ''));
-    }, [firestore, user?.email]);
 
-    const { data: clientRecords, isLoading: clientRecordsLoading } = useCollection<Client>(clientRecordQuery);
-    
-    const client = useMemo(() => clientRecords?.[0], [clientRecords]);
-    const agencyId = useMemo(() => client?.agencyId, [client]);
+    // Get the user's role document, which contains their entityId (clientId) and agencyId
+    const userRoleRef = useMemoFirebase(() => 
+        user ? doc(firestore, 'users', user.uid) : null
+    , [firestore, user]);
+    const { data: userRole, isLoading: userRoleLoading } = useDoc<UserRole>(userRoleRef);
+
+    const clientId = userRole?.entityId;
+    const agencyId = userRole?.agencyId;
 
     const tasksQuery = useMemoFirebase(() => {
-        if (!firestore || !client?.id || !agencyId) return null;
-        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', client.id));
-    }, [firestore, client, agencyId]);
+        if (!firestore || !clientId || !agencyId) return null;
+        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', clientId));
+    }, [firestore, clientId, agencyId]);
     
     const { data: tasks, isLoading: tasksLoading } = useCollection<Task>(tasksQuery);
     
@@ -52,9 +49,9 @@ export default function QualityControlPage() {
     const { data: workers, isLoading: workersLoading } = useCollection<Worker>(workersCollection);
 
     const feedbackQuery = useMemoFirebase(() => {
-        if(!firestore || !client?.id || !agencyId) return null;
-        return query(collection(firestore, `agencies/${agencyId}/feedback`), where('clientId', '==', client.id));
-    }, [firestore, client, agencyId]);
+        if(!firestore || !clientId || !agencyId) return null;
+        return query(collection(firestore, `agencies/${agencyId}/feedback`), where('clientId', '==', clientId));
+    }, [firestore, clientId, agencyId]);
 
     const { data: feedback, isLoading: feedbackLoading } = useCollection<Feedback>(feedbackQuery);
 
@@ -64,7 +61,7 @@ export default function QualityControlPage() {
 
     const handleSubmit = async () => {
         const selectedTask = tasks?.find(t => t.id === selectedTaskId);
-        if (!firestore || !user || !agencyId || !client || !selectedTask || rating === 0) {
+        if (!firestore || !user || !agencyId || !clientId || !selectedTask || rating === 0) {
             toast({
                 variant: 'destructive',
                 title: 'Error',
@@ -80,7 +77,7 @@ export default function QualityControlPage() {
         const newFeedback: Feedback = {
             id: feedbackId,
             agencyId: agencyId,
-            clientId: client.id,
+            clientId: clientId,
             workerId: selectedTask.workerId,
             taskId: selectedTask.id,
             rating,
@@ -112,7 +109,7 @@ export default function QualityControlPage() {
         });
     };
     
-    const isLoading = tasksLoading || workersLoading || clientRecordsLoading || feedbackLoading;
+    const isLoading = tasksLoading || workersLoading || userRoleLoading || feedbackLoading;
     const completedTasks = useMemo(() => {
         if (!tasks || !feedback) return [];
         const feedbackTaskIds = new Set(feedback.map(f => f.taskId));
@@ -207,7 +204,7 @@ export default function QualityControlPage() {
                                         <Star className="h-4 w-4 text-primary fill-primary" />
                                     </div>
                                 </div>
-                                <p className="text-sm text-muted-foreground italic">"{fb.review}"</p>
+                                {fb.review && <p className="text-sm text-muted-foreground italic">"{fb.review}"</p>}
                                 <p className="text-xs text-muted-foreground mt-2">
                                     For worker {worker ? `${worker.firstName} ${worker.lastName}` : 'N/A'} - {formatDistanceToNow(new Date(fb.createdAt), { addSuffix: true })}
                                 </p>
