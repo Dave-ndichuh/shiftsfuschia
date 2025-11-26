@@ -49,11 +49,10 @@ export default function ResetPasswordPage() {
       await updatePassword(user, newPassword);
       toast({
         title: "Password Updated",
-        description: "Your password has been successfully updated. You can now log in with your new password.",
+        description: "Your password has been successfully updated.",
       });
-      // Sign out the user so they have to log in again with the new password.
-      await auth.signOut();
-      router.push('/login');
+      // After setting password, redirect to the dashboard which will handle role-based routing.
+      router.push('/dashboard');
     } catch (error: any) {
       setError(error.message);
       toast({
