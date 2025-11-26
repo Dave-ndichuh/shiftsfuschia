@@ -108,7 +108,7 @@ service cloud.firestore {
      * - Agency owners can manage certifications for workers in their agency.
      */
     match /agencies/{agencyId}/certifications/{certificationId} {
-        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId;
     }
 
     /**
@@ -116,7 +116,12 @@ service cloud.firestore {
      * - Agency owners can manage equipment within their own agency.
      */
     match /agencies/{agencyId}/equipment/{equipmentId} {
-        allow read, list, create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+        allow read: if isSignedIn() && request.auth.uid == agencyId;
+        allow create, update, delete: if isSignedIn() && request.auth.uid == agencyId && request.resource.data.agencyId == agencyId;
+    }
+    
+    match /agencies/{agencyId}/equipment {
+      allow list: if isSignedIn() && request.auth.uid == agencyId;
     }
   }
 }
