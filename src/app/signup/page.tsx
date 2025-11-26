@@ -26,6 +26,8 @@ import { Step, Stepper, Steps } from '@/components/ui/stepper';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
+import { Steps as TourSteps } from 'intro.js-react';
+import { tourOptions, isTourRunning, endTour } from '@/lib/tour';
 
 const accountSchema = z
   .object({
@@ -169,7 +171,8 @@ export default function SignupPage() {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-2xl">
+      <TourSteps enabled={isTourRunning()} steps={tourOptions.steps} initialStep={tourOptions.initialStep} onExit={endTour} options={tourOptions.options} />
+      <Card className="w-full max-w-2xl" data-tour="step-2">
         <CardHeader>
           <Stepper initialStep={0} steps={steps} activeStep={currentStep} className="mb-4">
             {steps.map((step, index) => (
@@ -259,7 +262,7 @@ export default function SignupPage() {
                   </Button>
                 )}
               </div>
-              <div>
+              <div data-tour={currentStep < steps.length - 1 ? "step-2-next" : "step-2-submit"}>
                 {currentStep < steps.length - 1 && (
                   <Button type="button" onClick={handleNextStep}>
                     Next

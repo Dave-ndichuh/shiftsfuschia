@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Calendar } from "lucide-react";
+import { ArrowRight, PlayCircle } from "lucide-react";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useRouter } from "next/navigation";
+import { startTour } from "@/lib/tour";
 
 
 export function Hero() {
@@ -18,7 +19,7 @@ export function Hero() {
       <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <div className="text-center lg:text-left">
-            <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl" data-tour="step-1">
               Connecting Agencies, Workers, and Clients.{" "}
               <span className="text-primary">Seamlessly.</span>
             </h1>
@@ -32,8 +33,8 @@ export function Hero() {
               <Button size="lg" variant="accent" onClick={() => router.push('/signup')}>
                 Get Started for Free <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
-               <Button size="lg" variant="outline" onClick={() => router.push('#contact')}>
-                  <Calendar className="mr-2 h-5 w-5" /> Book a Demo
+               <Button size="lg" variant="outline" onClick={startTour}>
+                  <PlayCircle className="mr-2 h-5 w-5" /> Show Me How
               </Button>
             </div>
           </div>
