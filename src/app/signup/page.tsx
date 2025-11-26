@@ -17,12 +17,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { useFirestore } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Agency } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Step, Stepper, Steps } from '@/components/ui/stepper';
+import { Step, Stepper } from '@/components/ui/stepper';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
@@ -90,18 +90,12 @@ export default function SignupPage() {
   } = methods;
 
   const handleNextStep = async () => {
-    const isValid = await trigger(
-      currentStep === 0
-        ? ['email', 'password', 'confirmPassword']
-        : [
-            'ownerFirstName',
-            'ownerLastName',
-            'agencyName',
-            'businessAddress',
-            'phone',
-            'industry',
-          ]
-    );
+    const fieldsToValidate: (keyof SignupForm)[] = currentStep === 0 
+      ? ['email', 'password', 'confirmPassword'] 
+      : ['ownerFirstName', 'ownerLastName', 'agencyName', 'businessAddress', 'phone', 'industry'];
+
+    const isValid = await trigger(fieldsToValidate);
+    
     if (isValid) {
       setCurrentStep((prev) => prev + 1);
     }
@@ -136,36 +130,34 @@ export default function SignupPage() {
 
       const agencyRef = doc(firestore, 'agencies', user.uid);
       
-      await setDoc(agencyRef, agencyData).catch(error => {
-          throw new FirestorePermissionError({
-            path: agencyRef.path,
-            operation: 'create',
-            requestResourceData: agencyData,
-          });
-      });
-
+      await setDoc(agencyRef, agencyData);
+      
       toast({
         title: 'Account Created!',
         description: 'Your agency has been successfully registered.',
       });
 
       router.push('/dashboard');
+
     } catch (error: any) {
       setIsSubmitting(false);
       let errorMessage = "An unexpected error occurred. Please try again.";
+      
       if (error.code === 'auth/email-already-in-use') {
         errorMessage = 'This email is already in use. Please use a different email or log in.';
         setCurrentStep(0); // Go back to the email step
       }
+      
+      if (error instanceof FirestorePermissionError) {
+          errorEmitter.emit('permission-error', error);
+          errorMessage = 'You do not have permission to create an agency. Please contact support.'
+      }
+
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
         description: errorMessage,
       });
-      // Emit error for debugging if it's a permission error
-      if (error instanceof FirestorePermissionError) {
-          errorEmitter.emit('permission-error', error);
-      }
     }
   };
 
@@ -174,11 +166,7 @@ export default function SignupPage() {
       <TourSteps enabled={isTourRunning()} steps={tourOptions.steps} initialStep={tourOptions.initialStep} onExit={endTour} options={tourOptions.options} />
       <Card className="w-full max-w-2xl" data-tour="step-2">
         <CardHeader>
-          <Stepper initialStep={0} steps={steps} activeStep={currentStep} className="mb-4">
-            {steps.map((step, index) => (
-              <Step key={step.label} label={step.label} />
-            ))}
-          </Stepper>
+          <Stepper initialStep={0} steps={steps} activeStep={currentStep} className="mb-4" />
           <CardTitle className="text-2xl">Create an Agency Account</CardTitle>
           <CardDescription>
             {currentStep === 0
@@ -263,12 +251,11 @@ export default function SignupPage() {
                 )}
               </div>
               <div data-tour={currentStep < steps.length - 1 ? "step-2-next" : "step-2-submit"}>
-                {currentStep < steps.length - 1 && (
+                {currentStep < steps.length - 1 ? (
                   <Button type="button" onClick={handleNextStep}>
                     Next
                   </Button>
-                )}
-                {currentStep === steps.length - 1 && (
+                ) : (
                   <Button type="submit" disabled={isSubmitting}>
                     {isSubmitting ? 'Creating Account...' : 'Create Account'}
                   </Button>

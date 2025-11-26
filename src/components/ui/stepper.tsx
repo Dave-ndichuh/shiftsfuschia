@@ -75,11 +75,5 @@ function Stepper({
   )
 }
 
-const Steps = ({ children }: { children: React.ReactNode }) => {
-  return <>{children}</>
-}
-const Step = ({ children }: { children: React.ReactNode }) => {
-  return <>{children}</>
-}
 
-export { Stepper, Steps, Step }
+export { Stepper }
