@@ -15,7 +15,7 @@ const navLinks = [
   { href: "#testimonials", label: "Testimonials" },
 ];
 
-export function Header() {
+export function Header({ role = "agency" }: { role?: string }) {
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const router = useRouter();
@@ -27,6 +27,28 @@ export function Header() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  const getLoginText = () => {
+    switch (role) {
+      case "worker":
+        return "Worker Login";
+      case "client":
+        return "Client Login";
+      default:
+        return "Agency Login";
+    }
+  };
+
+  const getSignupText = () => {
+    switch (role) {
+      case "worker":
+        return "Worker Signup";
+      case "client":
+        return "Client Signup";
+      default:
+        return "Agency Signup";
+    }
+  };
 
   return (
     <header
@@ -58,8 +80,12 @@ export function Header() {
             ))}
           </nav>
           <div className="hidden md:flex items-center space-x-2">
-            <Button variant="ghost" onClick={() => router.push('/login')}>Log In</Button>
-            <Button variant="accent" onClick={() => router.push('/signup')}>Get Started</Button>
+            <Button variant="ghost" onClick={() => router.push("/login")}>
+              {getLoginText()}
+            </Button>
+            <Button variant="accent" onClick={() => router.push("/signup")}>
+              {getSignupText()}
+            </Button>
           </div>
           <div className="flex items-center md:hidden">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
@@ -71,18 +97,18 @@ export function Header() {
               </SheetTrigger>
               <SheetContent side="right" className="w-full bg-background">
                 <div className="flex h-full flex-col">
-                    <div className="flex items-center justify-between border-b pb-4">
-                        <Link href="/" className="flex items-center gap-2">
-                            <Briefcase className="h-7 w-7 text-primary" />
-                            <span className="text-xl font-bold">Active Shifts</span>
-                        </Link>
-                        <SheetTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                                <X className="h-6 w-6" />
-                                <span className="sr-only">Close menu</span>
-                            </Button>
-                        </SheetTrigger>
-                    </div>
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <Link href="/" className="flex items-center gap-2">
+                      <Briefcase className="h-7 w-7 text-primary" />
+                      <span className="text-xl font-bold">Active Shifts</span>
+                    </Link>
+                    <SheetTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                        <X className="h-6 w-6" />
+                        <span className="sr-only">Close menu</span>
+                      </Button>
+                    </SheetTrigger>
+                  </div>
                   <nav className="mt-8 flex flex-col space-y-4">
                     {navLinks.map((link) => (
                       <Link
@@ -96,8 +122,26 @@ export function Header() {
                     ))}
                   </nav>
                   <div className="mt-auto space-y-2 border-t pt-4">
-                      <Button variant="outline" className="w-full" onClick={() => {router.push('/login'); setIsMobileMenuOpen(false)}}>Log In</Button>
-                      <Button variant="accent" className="w-full" onClick={() => {router.push('/signup'); setIsMobileMenuOpen(false)}}>Get Started</Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        router.push("/login");
+                        setIsMobileMenuOpen(false);
+                      }}
+                    >
+                      {getLoginText()}
+                    </Button>
+                    <Button
+                      variant="accent"
+                      className="w-full"
+                      onClick={() => {
+                        router.push("/signup");
+                        setIsMobileMenuOpen(false);
+                      }}
+                    >
+                      {getSignupText()}
+                    </Button>
                   </div>
                 </div>
               </SheetContent>
