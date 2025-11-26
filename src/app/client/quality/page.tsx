@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, query, where, collectionGroup } from 'firebase/firestore';
 import { Task, Worker, Feedback } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Star } from 'lucide-react';
@@ -29,13 +29,6 @@ export default function QualityControlPage() {
 
     // This is a bit tricky. A client belongs to an agency, but we don't have the agencyId directly on the client user.
     // We can fetch all tasks where the clientId matches the current user's ID to indirectly get tasks and agencyId.
-    const tasksQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', user.uid));
-    }, [firestore, user, agencyId]);
-    
-    // To get the agency ID, we have to do a root-level collection group query.
-    // This is inefficient but necessary with the current data model.
     const allTasksForClientQuery = useMemoFirebase(() => {
         if(!firestore || !user) return null;
         // This query is expensive. A better data model would put the agencyId on the client user's custom claims.
@@ -50,7 +43,11 @@ export default function QualityControlPage() {
         }
     }, [allTasks, agencyId]);
 
-
+    const tasksQuery = useMemoFirebase(() => {
+        if (!firestore || !user || !agencyId) return null;
+        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', user.uid));
+    }, [firestore, user, agencyId]);
+    
     const { data: tasks, isLoading: tasksLoading } = useCollection<Task>(tasksQuery);
     
     // We need all workers from the agency to show who performed the task
@@ -116,9 +113,6 @@ export default function QualityControlPage() {
         }
     };
     
-    // Need to use collectionGroup to query tasks across all agencies for the current client
-    const { collectionGroup } = require("firebase/firestore");
-
     const isLoading = isAllTasksLoading || tasksLoading || workersLoading;
 
     return (

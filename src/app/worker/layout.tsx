@@ -20,7 +20,6 @@ import {
   Hourglass,
   MessageSquare,
   LogOut,
-  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -92,12 +91,6 @@ export default function WorkerLayout({
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
-             <SidebarMenuItem>
-                <SidebarMenuButton onClick={() => router.push('/agency')}>
-                    <ArrowLeft />
-                    <span>Back to Agency</span>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton onClick={handleSignOut}>
                 <LogOut />

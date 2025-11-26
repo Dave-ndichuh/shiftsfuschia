@@ -20,8 +20,6 @@ import {
   CalendarDays,
   AreaChart,
   LogOut,
-  HardHat,
-  HeartHandshake,
   Wrench,
   FileText,
 } from 'lucide-react';
@@ -61,16 +59,6 @@ const menuItems = [
     label: 'Performance Analytics',
     icon: AreaChart,
   },
-  {
-    href: '/worker',
-    label: 'Worker Portal',
-    icon: HardHat,
-  },
-  {
-    href: '/client',
-    label: 'Client Portal',
-    icon: HeartHandshake,
-  }
 ];
 
 export default function AgencyLayout({
