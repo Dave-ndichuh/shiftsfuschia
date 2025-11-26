@@ -132,6 +132,7 @@ export const MatchWorkerInputSchema = z.object({
 });
 export type MatchWorkerInput = z.infer<typeof MatchWorkerInputSchema>;
 
+
 export const WorkerMatchSchema = z.object({
   worker: WorkerSchemaForAI,
   score: z.number().min(0).max(1).describe('The match score, from 0.0 to 1.0.'),
@@ -139,6 +140,7 @@ export const WorkerMatchSchema = z.object({
 });
 export type WorkerMatch = z.infer<typeof WorkerMatchSchema>;
 
-export const MatchWorkerOutputSchema = z.array(WorkerMatchSchema);
+export const MatchWorkerOutputSchema = WorkerMatchSchema.nullable();
 export type MatchWorkerOutput = z.infer<typeof MatchWorkerOutputSchema>;
+
 

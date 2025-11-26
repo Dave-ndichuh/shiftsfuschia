@@ -12,7 +12,7 @@ import { collection, doc, setDoc, writeBatch } from 'firebase/firestore';
 import { Client, Worker, Task, Equipment, WorkerMatch } from '@/lib/types';
 import { findBestWorkerForTask } from '@/ai/flows/match-worker-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Lightbulb, UserCheck, X } from 'lucide-react';
+import { Lightbulb, UserCheck, X, Sparkles, Wand2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { v4 as uuidv4 } from 'uuid';
@@ -31,7 +31,7 @@ export default function TaskSchedulingPage() {
     const [selectedClientId, setSelectedClientId] = useState<string>('');
     const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<string[]>([]);
     const [isFinding, setIsFinding] = useState(false);
-    const [matches, setMatches] = useState<WorkerMatch[]>([]);
+    const [match, setMatch] = useState<WorkerMatch | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const clientsCollection = useMemoFirebase(() => {
@@ -63,7 +63,7 @@ export default function TaskSchedulingPage() {
         }
         setIsFinding(true);
         setError(null);
-        setMatches([]);
+        setMatch(null);
 
         const taskForAI = {
             clientId: selectedClientId,
@@ -72,11 +72,15 @@ export default function TaskSchedulingPage() {
         };
 
         try {
-            const results = await findBestWorkerForTask({ task: taskForAI, workers });
-            setMatches(results);
+            const result = await findBestWorkerForTask({ task: taskForAI, workers });
+            if (result) {
+                setMatch(result);
+            } else {
+                setError("Our AI Agent couldn't find a suitable match. You may need to adjust the task requirements or add more workers with the required skills.");
+            }
         } catch (e: any) {
             console.error(e);
-            setError(e.message || "An error occurred while finding matches.");
+            setError(e.message || "An error occurred while finding a match.");
         } finally {
             setIsFinding(false);
         }
@@ -120,7 +124,7 @@ export default function TaskSchedulingPage() {
             setRequiredSkills('');
             setSelectedClientId('');
             setSelectedEquipmentIds([]);
-            setMatches([]);
+            setMatch(null);
             setError(null);
         } catch (e: any) {
             console.error("Error assigning task:", e);
@@ -141,7 +145,7 @@ export default function TaskSchedulingPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Create a New Task</CardTitle>
-                    <CardDescription>Fill out the details below to find the best worker for the job.</CardDescription>
+                    <CardDescription>Fill out the details below and our AI Agent will find the best worker for the job.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
@@ -223,66 +227,66 @@ export default function TaskSchedulingPage() {
                         </div>
                     </div>
                     <Button onClick={handleFindMatch} disabled={isFinding}>
-                        {isFinding ? 'Finding Match...' : 'Find Best Match'}
+                        {isFinding ? 'Agent is working...' : 'Ask AI Agent to Find Match'} <Wand2 className="ml-2 h-4 w-4" />
                     </Button>
                 </CardContent>
             </Card>
             <div className="space-y-4">
                  <Alert>
-                    <Lightbulb className="h-4 w-4" />
-                    <AlertTitle>AI Matching Engine</AlertTitle>
+                    <Sparkles className="h-4 w-4" />
+                    <AlertTitle>AI Scheduling Agent</AlertTitle>
                     <AlertDescription>
-                        Our AI analyzes worker skills, experience, and other attributes against the task requirements to provide you with the best possible matches, saving you time and effort.
+                        Our AI Agent analyzes worker skills, experience, and other attributes to recommend the single best candidate for the job, saving you time and effort.
                     </AlertDescription>
                 </Alert>
 
                 {error && <Alert variant="destructive">
-                    <AlertTitle>Error</AlertTitle>
+                    <AlertTitle>Agent Alert</AlertTitle>
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>}
 
-                {isFinding && <Card><CardContent className="p-6 text-center">Finding best workers...</CardContent></Card>}
+                {isFinding && <Card className="flex items-center justify-center h-64"><CardContent className="text-center text-muted-foreground p-6">AI Agent is analyzing candidates...</CardContent></Card>}
 
-                {matches.length > 0 && (
+                {match && (
                      <Card>
                         <CardHeader>
-                            <CardTitle>Recommended Workers</CardTitle>
-                            <CardDescription>Top matches for the task, ranked by our AI.</CardDescription>
+                            <CardTitle>AI Agent Suggestion</CardTitle>
+                            <CardDescription>The AI has selected the best candidate for this task.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                             {matches.map(match => (
-                                <div key={match.worker.id} className="flex items-center justify-between p-3 bg-secondary/50 rounded-lg">
-                                    <div className="flex items-center gap-4">
-                                        <Avatar>
-                                            <AvatarFallback>{getInitials(match.worker.firstName, match.worker.lastName)}</AvatarFallback>
-                                        </Avatar>
-                                        <div>
-                                            <p className="font-semibold">{match.worker.firstName} {match.worker.lastName}</p>
-                                            <p className="text-sm text-muted-foreground">{match.reason}</p>
-                                            <div className="flex gap-1 mt-1">
-                                                {match.worker.skills?.map(skill => (
-                                                    <Badge key={skill} variant="secondary">{skill}</Badge>
-                                                ))}
-                                            </div>
+                            <div className="flex items-center justify-between p-4 bg-primary/10 rounded-lg border border-primary/20">
+                                <div className="flex items-center gap-4">
+                                    <Avatar className="h-12 w-12">
+                                        <AvatarFallback>{getInitials(match.worker.firstName, match.worker.lastName)}</AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <p className="font-semibold text-lg">{match.worker.firstName} {match.worker.lastName}</p>
+                                        <p className="text-sm text-muted-foreground">{match.reason}</p>
+                                        <div className="flex gap-1 mt-2">
+                                            {match.worker.skills?.map(skill => (
+                                                <Badge key={skill} variant="secondary">{skill}</Badge>
+                                            ))}
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <div className="font-bold text-lg text-primary">{Math.round(match.score * 100)}%</div>
-                                        <div className="text-xs text-muted-foreground">Match Score</div>
-                                        <Button size="sm" className="mt-2" onClick={() => handleAssignWorker(match.worker)}>
-                                            <UserCheck className="mr-2 h-4 w-4" /> Assign
-                                        </Button>
-                                    </div>
                                 </div>
-                            ))}
+                                <div className="text-right">
+                                    <div className="font-bold text-2xl text-primary">{Math.round(match.score * 100)}%</div>
+                                    <div className="text-xs text-muted-foreground">Match Score</div>
+                                </div>
+                            </div>
+                            <Button size="lg" className="w-full" onClick={() => handleAssignWorker(match.worker)}>
+                                <UserCheck className="mr-2 h-4 w-4" /> Assign {match.worker.firstName} to Task
+                            </Button>
                         </CardContent>
                     </Card>
                 )}
 
-                 {!isFinding && matches.length === 0 && !error && (
-                    <Card className="flex items-center justify-center h-64">
-                        <CardContent className="text-center text-muted-foreground">
-                            <p>Your matched workers will appear here.</p>
+                 {!isFinding && !match && !error && (
+                    <Card className="flex items-center justify-center h-64 border-dashed">
+                        <CardContent className="text-center text-muted-foreground p-6">
+                            <Wand2 className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
+                            <p className="font-semibold">Your AI Agent is standing by.</p>
+                            <p className="text-sm">Fill out the task details to get a recommendation.</p>
                         </CardContent>
                     </Card>
                 )}
