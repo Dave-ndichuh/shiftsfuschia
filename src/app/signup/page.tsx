@@ -147,7 +147,7 @@ export default function SignupPage() {
         description: 'Your agency has been successfully registered.',
       });
 
-      // The useUser hook will detect the new user and redirect to the dashboard.
+      router.push('/dashboard');
     } catch (error: any) {
       setIsSubmitting(false);
       let errorMessage = "An unexpected error occurred. Please try again.";
