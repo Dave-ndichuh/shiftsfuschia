@@ -7,55 +7,56 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, where, collectionGroup } from 'firebase/firestore';
-import { Task, Worker, Feedback } from '@/lib/types';
+import { collection, doc, setDoc, query, where, collectionGroup } from 'firebase/firestore';
+import { Task, Worker, Feedback, Client } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Star } from 'lucide-react';
+import { Star, MessageSquare } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { format, formatDistanceToNow } from 'date-fns';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function QualityControlPage() {
     const firestore = useFirestore();
-    const { user } = useUser(); // This is the client user
+    const { user } = useUser();
     const { toast } = useToast();
-
-    // We assume the client's auth UID is their client ID.
-    // And we need the agencyId. We can get this from one of the tasks.
-    const [agencyId, setAgencyId] = useState<string | null>(null);
 
     const [selectedTaskId, setSelectedTaskId] = useState('');
     const [rating, setRating] = useState(0);
     const [review, setReview] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // We need to find the client record that corresponds to the logged-in user's email.
+    // This is because the client's auth UID is not the same as their Firestore document ID on creation.
+    const clientRecordQuery = useMemoFirebase(() => {
+        if (!firestore || !user?.email) return null;
+        return query(collectionGroup(firestore, 'clients'), where('contactEmail', '==', user.email), where('agencyId', '!=', ''));
+    }, [firestore, user?.email]);
 
-    // This is a bit tricky. A client belongs to an agency, but we don't have the agencyId directly on the client user.
-    // We can fetch all tasks where the clientId matches the current user's ID to indirectly get tasks and agencyId.
-    const allTasksForClientQuery = useMemoFirebase(() => {
-        if(!firestore || !user) return null;
-        // This query is expensive. A better data model would put the agencyId on the client user's custom claims.
-        return query(collectionGroup(firestore, 'tasks'), where('clientId', '==', user.uid));
-    }, [firestore, user]);
-
-    const { data: allTasks, isLoading: isAllTasksLoading } = useCollection<Task>(allTasksForClientQuery);
-
-    useEffect(() => {
-        if(allTasks && allTasks.length > 0 && !agencyId) {
-            setAgencyId(allTasks[0].agencyId);
-        }
-    }, [allTasks, agencyId]);
+    const { data: clientRecords, isLoading: clientRecordsLoading } = useCollection<Client>(clientRecordQuery);
+    
+    const client = useMemo(() => clientRecords?.[0], [clientRecords]);
+    const agencyId = useMemo(() => client?.agencyId, [client]);
 
     const tasksQuery = useMemoFirebase(() => {
-        if (!firestore || !user || !agencyId) return null;
-        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', user.uid));
-    }, [firestore, user, agencyId]);
+        if (!firestore || !client?.id || !agencyId) return null;
+        return query(collection(firestore, `agencies/${agencyId}/tasks`), where('clientId', '==', client.id));
+    }, [firestore, client, agencyId]);
     
     const { data: tasks, isLoading: tasksLoading } = useCollection<Task>(tasksQuery);
     
-    // We need all workers from the agency to show who performed the task
     const workersCollection = useMemoFirebase(() => {
         if (!firestore || !agencyId) return null;
         return collection(firestore, `agencies/${agencyId}/workers`);
     }, [firestore, agencyId]);
     const { data: workers, isLoading: workersLoading } = useCollection<Worker>(workersCollection);
+
+    const feedbackQuery = useMemoFirebase(() => {
+        if(!firestore || !client?.id || !agencyId) return null;
+        return query(collection(firestore, `agencies/${agencyId}/feedback`), where('clientId', '==', client.id));
+    }, [firestore, client, agencyId]);
+
+    const { data: feedback, isLoading: feedbackLoading } = useCollection<Feedback>(feedbackQuery);
 
     const getWorkerForTask = (workerId: string) => {
         return workers?.find(w => w.id === workerId);
@@ -63,7 +64,7 @@ export default function QualityControlPage() {
 
     const handleSubmit = async () => {
         const selectedTask = tasks?.find(t => t.id === selectedTaskId);
-        if (!firestore || !user || !agencyId || !selectedTask || rating === 0) {
+        if (!firestore || !user || !agencyId || !client || !selectedTask || rating === 0) {
             toast({
                 variant: 'destructive',
                 title: 'Error',
@@ -73,47 +74,51 @@ export default function QualityControlPage() {
         }
 
         setIsSubmitting(true);
-        try {
-            const feedbackId = uuidv4();
-            const feedbackRef = doc(firestore, `agencies/${agencyId}/feedback`, feedbackId);
+        const feedbackId = uuidv4();
+        const feedbackRef = doc(firestore, `agencies/${agencyId}/feedback`, feedbackId);
 
-            const newFeedback: Omit<Feedback, 'createdAt'> = {
-                id: feedbackId,
-                agencyId: agencyId,
-                clientId: user.uid,
-                workerId: selectedTask.workerId,
-                taskId: selectedTask.id,
-                rating,
-                review,
-            };
+        const newFeedback: Feedback = {
+            id: feedbackId,
+            agencyId: agencyId,
+            clientId: client.id,
+            workerId: selectedTask.workerId,
+            taskId: selectedTask.id,
+            rating,
+            review,
+            createdAt: new Date().toISOString(),
+        };
 
-            await setDoc(feedbackRef, {
-                ...newFeedback,
-                createdAt: serverTimestamp(),
-            });
-
+        setDoc(feedbackRef, newFeedback).then(() => {
             toast({
                 title: 'Feedback Submitted',
                 description: 'Thank you for helping us improve our service!',
             });
-
             // Reset form
             setSelectedTaskId('');
             setRating(0);
             setReview('');
-        } catch (error: any) {
+        }).catch((error: any) => {
             console.error("Error submitting feedback:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Submission Failed',
-                description: error.message || 'An unexpected error occurred.',
-            });
-        } finally {
+            errorEmitter.emit(
+                'permission-error',
+                new FirestorePermissionError({
+                    path: feedbackRef.path,
+                    operation: 'create',
+                    requestResourceData: newFeedback
+                })
+            );
+        }).finally(() => {
             setIsSubmitting(false);
-        }
+        });
     };
     
-    const isLoading = isAllTasksLoading || tasksLoading || workersLoading;
+    const isLoading = tasksLoading || workersLoading || clientRecordsLoading || feedbackLoading;
+    const completedTasks = useMemo(() => {
+        if (!tasks || !feedback) return [];
+        const feedbackTaskIds = new Set(feedback.map(f => f.taskId));
+        return tasks.filter(t => t.status === 'completed' && !feedbackTaskIds.has(t.id));
+    }, [tasks, feedback]);
+
 
     return (
         <div className="grid gap-6 md:grid-cols-2">
@@ -130,7 +135,7 @@ export default function QualityControlPage() {
                                 <SelectValue placeholder={isLoading ? "Loading tasks..." : "Select a completed task"} />
                             </SelectTrigger>
                             <SelectContent>
-                                {tasks?.filter(t => t.status === 'completed').map(task => {
+                                {completedTasks.map(task => {
                                     const worker = getWorkerForTask(task.workerId);
                                     return (
                                         <SelectItem key={task.id} value={task.id}>
@@ -140,7 +145,7 @@ export default function QualityControlPage() {
                                 })}
                             </SelectContent>
                         </Select>
-                         {!isLoading && tasks?.filter(t => t.status === 'completed').length === 0 && (
+                         {!isLoading && completedTasks.length === 0 && (
                             <p className="text-sm text-muted-foreground mt-2">No completed tasks available for feedback.</p>
                         )}
                     </div>
@@ -182,14 +187,35 @@ export default function QualityControlPage() {
                     <CardTitle>Recent Feedback</CardTitle>
                     <CardDescription>Your latest submitted reviews.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    {/* Placeholder for displaying submitted feedback */}
-                    <div className="text-center text-muted-foreground py-8">
-                        <p>Your submitted feedback will appear here.</p>
-                    </div>
+                <CardContent className="space-y-4">
+                    {isLoading && <p>Loading feedback...</p>}
+                    {!isLoading && feedback?.length === 0 && (
+                        <div className="text-center text-muted-foreground py-8">
+                            <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground/30" />
+                            <p className="mt-4">Your submitted feedback will appear here.</p>
+                        </div>
+                    )}
+                    {feedback?.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(fb => {
+                        const task = tasks?.find(t => t.id === fb.taskId);
+                        const worker = workers?.find(w => w.id === fb.workerId);
+                        return (
+                            <div key={fb.id} className="p-4 border rounded-lg bg-muted/50">
+                                <div className="flex justify-between items-center mb-2">
+                                    <p className="font-semibold text-sm">{task?.description || 'Task'}</p>
+                                    <div className="flex items-center gap-1">
+                                        <span className="font-bold">{fb.rating}</span>
+                                        <Star className="h-4 w-4 text-primary fill-primary" />
+                                    </div>
+                                </div>
+                                <p className="text-sm text-muted-foreground italic">"{fb.review}"</p>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    For worker {worker ? `${worker.firstName} ${worker.lastName}` : 'N/A'} - {formatDistanceToNow(new Date(fb.createdAt), { addSuffix: true })}
+                                </p>
+                            </div>
+                        )
+                    })}
                 </CardContent>
             </Card>
         </div>
     );
 }
-    

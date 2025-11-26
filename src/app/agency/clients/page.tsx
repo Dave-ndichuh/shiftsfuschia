@@ -27,6 +27,8 @@ import { PlusCircle } from 'lucide-react';
 import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
 import { v4 as uuidv4 } from 'uuid';
 import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export default function ClientPortalPage() {
@@ -54,10 +56,22 @@ export default function ClientPortalPage() {
   } = useCollection<Client>(clientsCollection);
 
   const handleAddClient = async () => {
-    if (!clientsCollection || !user) return;
+    if (!clientsCollection || !user || !newClient.contactEmail || !newClient.name) {
+        toast({
+            variant: "destructive",
+            title: "Missing Information",
+            description: "Client name and contact email are required.",
+        });
+        return;
+    }
 
-    const clientId = uuidv4();
-    const clientData = {
+    // A client's ID *could* be their auth UID in the future, but for now, 
+    // we invite them and they don't have a UID yet. So we generate one.
+    // When they sign up, we'll need a way to associate their new UID with this client record.
+    // For now, we'll use a generated ID and invite them.
+    // The user role detection will have to be smart about this.
+    const clientId = uuidv4(); 
+    const clientData: Client = {
       id: clientId,
       agencyId: user.uid,
       name: newClient.name,
@@ -67,15 +81,20 @@ export default function ClientPortalPage() {
       contactPhone: newClient.contactPhone,
     };
     
+    const clientRef = doc(clientsCollection, clientId);
+    
     try {
-      await setDoc(doc(clientsCollection, clientId), clientData);
+      await setDoc(clientRef, clientData);
       
       const auth = getAuth();
       const actionCodeSettings = {
-        url: `${window.location.origin}/login`,
+        // URL must be whitelisted in the Firebase Console.
+        url: `${window.location.origin}/login`, 
         handleCodeInApp: true,
       };
 
+      // We store the email in local storage for the device that initiated the invite.
+      // This helps the login flow on the same device.
       await sendSignInLinkToEmail(auth, newClient.contactEmail, actionCodeSettings);
       window.localStorage.setItem('emailForSignIn', newClient.contactEmail);
       
@@ -89,11 +108,22 @@ export default function ClientPortalPage() {
 
     } catch (error: any) {
        console.error("Error adding client or sending email:", error);
-        toast({
-            variant: "destructive",
-            title: "Failed to Add Client",
-            description: error.message,
-        });
+       if (error.code?.includes('permission-denied')) {
+            errorEmitter.emit(
+                'permission-error',
+                new FirestorePermissionError({
+                    path: clientRef.path,
+                    operation: 'create',
+                    requestResourceData: clientData
+                })
+            );
+       } else {
+            toast({
+                variant: "destructive",
+                title: "Failed to Add Client",
+                description: error.message || "An unknown error occurred.",
+            });
+       }
     }
   };
 
@@ -111,19 +141,33 @@ export default function ClientPortalPage() {
           <DialogHeader>
             <DialogTitle>Add New Client</DialogTitle>
             <DialogDescription>
-              Enter the details of the new client and we will send them an email to set up their account.
+              Enter the details of the new client. An email will be sent to their contact address to create an account and access their portal.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="name" className="text-right">
-                Name
+                Client Name
               </Label>
               <Input
                 id="name"
                 value={newClient.name}
                 onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
                 className="col-span-3"
+                placeholder="e.g. City General Hospital"
+              />
+            </div>
+             <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="contactEmail" className="text-right">
+                Contact Email
+              </Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                value={newClient.contactEmail}
+                onChange={(e) => setNewClient({ ...newClient, contactEmail: e.target.value })}
+                className="col-span-3"
+                placeholder="contact@facility.com"
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
@@ -148,18 +192,6 @@ export default function ClientPortalPage() {
                 className="col-span-3"
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="contactEmail" className="text-right">
-                Contact Email
-              </Label>
-              <Input
-                id="contactEmail"
-                type="email"
-                value={newClient.contactEmail}
-                onChange={(e) => setNewClient({ ...newClient, contactEmail: e.target.value })}
-                className="col-span-3"
-              />
-            </div>
              <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="contactPhone" className="text-right">
                 Contact Phone
@@ -174,7 +206,7 @@ export default function ClientPortalPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsAddClientDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddClient}>Add Client</Button>
+            <Button onClick={handleAddClient}>Add & Invite Client</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
