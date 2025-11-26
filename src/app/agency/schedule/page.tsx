@@ -1,5 +1,6 @@
+
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -8,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, writeBatch } from 'firebase/firestore';
-import { Client, Worker, Task, Equipment } from '@/lib/types';
-import { findBestWorkerForTask, WorkerMatch } from '@/ai/flows/match-worker-flow';
+import { Client, Worker, Task, Equipment, WorkerMatch } from '@/lib/types';
+import { findBestWorkerForTask } from '@/ai/flows/match-worker-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Lightbulb, UserCheck, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -64,14 +65,14 @@ export default function TaskSchedulingPage() {
         setError(null);
         setMatches([]);
 
-        const task: Omit<Task, 'id' | 'agencyId' | 'workerId' | 'startTime' | 'endTime' | 'status'> = {
+        const taskForAI = {
             clientId: selectedClientId,
             description: taskDescription,
             requiredSkills: requiredSkills.split(',').map(s => s.trim()).filter(Boolean),
         };
 
         try {
-            const results = await findBestWorkerForTask({ task, workers });
+            const results = await findBestWorkerForTask({ task: taskForAI, workers });
             setMatches(results);
         } catch (e: any) {
             console.error(e);

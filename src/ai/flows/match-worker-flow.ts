@@ -2,40 +2,16 @@
 'use server';
 
 import { ai } from '@/ai/genkit';
-import { Worker, Task } from '@/lib/types';
+import { 
+    Worker, 
+    Task,
+    MatchWorkerInput,
+    MatchWorkerInputSchema,
+    MatchWorkerOutput,
+    MatchWorkerOutputSchema
+} from '@/lib/types';
 import { z } from 'zod';
 
-const WorkerSchema = z.object({
-  id: z.string(),
-  agencyId: z.string(),
-  firstName: z.string(),
-  lastName: z.string(),
-  email: z.string().email(),
-  phone: z.string().optional(),
-  skills: z.array(z.string()).optional(),
-});
-
-const TaskSchema = z.object({
-  clientId: z.string(),
-  description: z.string(),
-  requiredSkills: z.array(z.string()).optional(),
-});
-
-export const MatchWorkerInputSchema = z.object({
-  task: TaskSchema,
-  workers: z.array(WorkerSchema),
-});
-export type MatchWorkerInput = z.infer<typeof MatchWorkerInputSchema>;
-
-export const WorkerMatchSchema = z.object({
-  worker: WorkerSchema,
-  score: z.number().min(0).max(1).describe('The match score, from 0.0 to 1.0.'),
-  reason: z.string().describe('A brief explanation for why the worker is a good match.'),
-});
-export type WorkerMatch = z.infer<typeof WorkerMatchSchema>;
-
-export const MatchWorkerOutputSchema = z.array(WorkerMatchSchema);
-export type MatchWorkerOutput = z.infer<typeof MatchWorkerOutputSchema>;
 
 export async function findBestWorkerForTask(input: MatchWorkerInput): Promise<MatchWorkerOutput> {
   return matchWorkerFlow(input);
