@@ -39,6 +39,9 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 export default function EquipmentManagementPage() {
   const firestore = useFirestore();
@@ -84,36 +87,46 @@ export default function EquipmentManagementPage() {
   };
   
   const handleFormSubmit = async () => {
-    if (!equipmentCollection || !user || !currentEquipment.name) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Name is a required field.' });
-      return;
+    if (!equipmentCollection || !user || !currentEquipment.name || !currentEquipment.category || !currentEquipment.status) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Name, category, and status are required fields.' });
+        return;
     }
 
     const equipmentId = isEditing ? currentEquipment.id! : uuidv4();
     
     const equipmentData: Equipment = {
-      id: equipmentId,
-      agencyId: user.uid,
-      name: currentEquipment.name,
-      category: currentEquipment.category || '',
-      serialNumber: currentEquipment.serialNumber || '',
-      status: currentEquipment.status || 'Available',
-      purchaseDate: currentEquipment.purchaseDate,
-      lastMaintenance: currentEquipment.lastMaintenance,
-      nextMaintenance: currentEquipment.nextMaintenance,
+        id: equipmentId,
+        agencyId: user.uid,
+        name: currentEquipment.name,
+        category: currentEquipment.category,
+        status: currentEquipment.status,
+        serialNumber: currentEquipment.serialNumber || '',
+        purchaseDate: currentEquipment.purchaseDate,
+        lastMaintenance: currentEquipment.lastMaintenance,
+        nextMaintenance: currentEquipment.nextMaintenance,
     };
+    
+    const equipmentRef = doc(equipmentCollection, equipmentId);
 
-    try {
-      await setDoc(doc(equipmentCollection, equipmentId), equipmentData, { merge: isEditing });
-      toast({
-        title: `Equipment ${isEditing ? 'Updated' : 'Added'}`,
-        description: `${equipmentData.name} has been successfully ${isEditing ? 'updated' : 'added'}.`,
-      });
-      setIsFormDialogOpen(false);
-    } catch (e: any) {
-      console.error('Error saving equipment:', e);
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
-    }
+    setDoc(equipmentRef, equipmentData, { merge: isEditing })
+    .then(() => {
+        toast({
+            title: `Equipment ${isEditing ? 'Updated' : 'Added'}`,
+            description: `${equipmentData.name} has been successfully ${isEditing ? 'updated' : 'added'}.`,
+        });
+        setIsFormDialogOpen(false);
+    })
+    .catch((e: any) => {
+        console.error('Error saving equipment:', e);
+        errorEmitter.emit(
+            'permission-error',
+            new FirestorePermissionError({
+                path: equipmentRef.path,
+                operation: isEditing ? 'update' : 'create',
+                requestResourceData: equipmentData
+            })
+        );
+    });
   };
   
   const handleDateChange = (field: keyof Equipment, date: Date | undefined) => {
@@ -126,7 +139,11 @@ export default function EquipmentManagementPage() {
 
   const parseDate = (dateString: string | undefined): Date | undefined => {
     if (!dateString) return undefined;
-    return parse(dateString, 'yyyy-MM-dd', new Date());
+    try {
+        return parse(dateString, 'yyyy-MM-dd', new Date());
+    } catch (e) {
+        return undefined;
+    }
   }
 
   const getStatusBadgeVariant = (status: Equipment['status']) => {

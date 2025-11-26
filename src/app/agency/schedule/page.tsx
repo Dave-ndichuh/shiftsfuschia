@@ -21,6 +21,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function TaskSchedulingPage() {
     const firestore = useFirestore();
@@ -93,7 +95,7 @@ export default function TaskSchedulingPage() {
         const taskId = uuidv4();
         const taskRef = doc(firestore, 'agencies', user.uid, 'tasks', taskId);
 
-        const newTask: Task = {
+        const newTaskData: Task = {
             id: taskId,
             agencyId: user.uid,
             clientId: selectedClientId,
@@ -105,7 +107,7 @@ export default function TaskSchedulingPage() {
             startTime: new Date().toISOString(), // Placeholder
             endTime: new Date().toISOString(),   // Placeholder
         };
-        batch.set(taskRef, newTask);
+        batch.set(taskRef, newTaskData);
 
         // Update equipment status to 'In Use'
         selectedEquipmentIds.forEach(eqId => {
@@ -113,27 +115,28 @@ export default function TaskSchedulingPage() {
             batch.update(eqRef, { status: 'In Use' });
         });
 
-        try {
-            await batch.commit();
-            toast({
-                title: 'Task Assigned',
-                description: `${worker.firstName} ${worker.lastName} has been assigned to the task.`
+        batch.commit()
+            .then(() => {
+                toast({
+                    title: 'Task Assigned',
+                    description: `${worker.firstName} ${worker.lastName} has been assigned to the task.`
+                });
+                // Reset form
+                setTaskDescription('');
+                setRequiredSkills('');
+                setSelectedClientId('');
+                setSelectedEquipmentIds([]);
+                setMatch(null);
+                setError(null);
+            })
+            .catch((e: any) => {
+                console.error("Error assigning task:", e);
+                errorEmitter.emit('permission-error', new FirestorePermissionError({
+                    path: `agencies/${user.uid}/tasks`, // A representative path
+                    operation: 'write',
+                    requestResourceData: { task: newTaskData, equipmentUpdate: selectedEquipmentIds }
+                }));
             });
-            // Reset form
-            setTaskDescription('');
-            setRequiredSkills('');
-            setSelectedClientId('');
-            setSelectedEquipmentIds([]);
-            setMatch(null);
-            setError(null);
-        } catch (e: any) {
-            console.error("Error assigning task:", e);
-            toast({
-                variant: 'destructive',
-                title: 'Assignment Failed',
-                description: e.message
-            });
-        }
     };
 
     const getInitials = (firstName: string, lastName: string) => {
