@@ -38,8 +38,9 @@ export default function LoginPage() {
   const { toast } = useToast();
   
   const updateUserRoleWithUID = async (user: User) => {
-    if (!user.email) return;
+    if (!user.email || !firestore) return;
 
+    // Find the user role document where email matches and UID is not yet set.
     const userRolesRef = collection(firestore, 'users');
     const q = query(userRolesRef, where('email', '==', user.email), where('uid', '==', null));
     const querySnapshot = await getDocs(q);
@@ -95,7 +96,7 @@ export default function LoginPage() {
       setIsProcessingLink(false);
       setEmailLinkMode(false);
     }
-  }, [router, toast]);
+  }, [router, toast, firestore]);
 
 
   useEffect(() => {

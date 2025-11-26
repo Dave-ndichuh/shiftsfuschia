@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // This is the structure of the /users/{uid} document
 export type UserRole = {
-    uid: string;
+    uid: string | null;
     email: string;
     role: 'agency' | 'worker' | 'client';
     agencyId: string;  // For workers and clients, the agency they belong to. For agencies, their own ID.

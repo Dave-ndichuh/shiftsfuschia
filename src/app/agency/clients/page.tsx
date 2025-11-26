@@ -65,8 +65,6 @@ export default function ClientPortalPage() {
         return;
     }
     
-    // This process invites a client. The client doesn't have an auth UID yet.
-    // We create a client record with a unique ID and a `users` record to pre-assign their role.
     const clientId = uuidv4();
     const batch = writeBatch(firestore);
 
@@ -83,14 +81,14 @@ export default function ClientPortalPage() {
     };
     batch.set(clientRef, clientData);
 
-    // 2. Pre-create a user role document. This will be matched by email on first login.
-    // The UID will be filled in later.
-    const userRoleRef = doc(collection(firestore, 'users')); // Let Firestore generate ID
+    // 2. Pre-create a user role document.
+    const userRoleRef = doc(collection(firestore, 'users')); 
     const roleData: Partial<UserRole> = {
       email: newClient.contactEmail,
       role: 'client',
-      agencyId: user.uid, // The agency they belong to
-      entityId: clientId, // The ID of their client document
+      agencyId: user.uid, 
+      entityId: clientId, 
+      uid: null, // UID is null until the user signs up
     }
     batch.set(userRoleRef, roleData);
     
@@ -116,22 +114,18 @@ export default function ClientPortalPage() {
 
     } catch (error: any) {
        console.error("Error adding client or sending email:", error);
-       if (error.code?.includes('permission-denied')) {
-            errorEmitter.emit(
-                'permission-error',
-                new FirestorePermissionError({
-                    path: clientRef.path,
-                    operation: 'create',
-                    requestResourceData: clientData
-                })
-            );
-       } else {
-            toast({
-                variant: "destructive",
-                title: "Failed to Add Client",
-                description: error.message || "An unknown error occurred.",
-            });
-       }
+       // This is a batch write, so we emit a contextual error for the whole operation.
+       errorEmitter.emit(
+            'permission-error',
+            new FirestorePermissionError({
+                path: `agencies/${user.uid}/clients`,
+                operation: 'write',
+                requestResourceData: {
+                  client: clientData,
+                  userRole: roleData
+                }
+            })
+        );
     }
   };
 
