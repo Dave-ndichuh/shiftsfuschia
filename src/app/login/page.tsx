@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isProcessingLink, setIsProcessingLink] = useState(false);
   const auth = useAuth();
   const router = useRouter();
   const { user, isUserLoading } = useUser();
@@ -30,18 +31,18 @@ export default function LoginPage() {
 
   useEffect(() => {
     // If the user is loaded and exists, redirect them to the dashboard.
-    // The dashboard will then handle the role-based redirect.
     if (user && !isUserLoading) {
       router.replace('/dashboard');
     }
   }, [user, isUserLoading, router]);
   
   useEffect(() => {
-    // This handles the sign-in link for newly created workers/clients
     const auth = getAuth();
     if (isSignInWithEmailLink(auth, window.location.href)) {
+      setIsProcessingLink(true);
       let emailFromStorage = window.localStorage.getItem('emailForSignIn');
       if (!emailFromStorage) {
+        // Fallback if local storage is cleared
         emailFromStorage = window.prompt('Please provide your email for confirmation');
       }
       if (emailFromStorage) {
@@ -52,16 +53,25 @@ export default function LoginPage() {
             if(result.user.metadata.creationTime === result.user.metadata.lastSignInTime) {
                 router.push('/reset-password');
             }
-            // Otherwise, the useUser hook will redirect them to the dashboard.
+            // The useUser hook will handle redirection for subsequent logins.
           })
           .catch((error) => {
             setError(error.message);
             toast({
                 variant: "destructive",
                 title: "Sign In Failed",
-                description: error.message,
+                description: "The sign-in link is invalid or has expired.",
             });
+            setIsProcessingLink(false);
           });
+      } else {
+        // No email available
+        toast({
+            variant: "destructive",
+            title: "Sign In Failed",
+            description: "Could not verify your email. Please try again.",
+        });
+        setIsProcessingLink(false);
       }
     }
   }, [router, toast]);
@@ -83,6 +93,25 @@ export default function LoginPage() {
       });
     }
   };
+
+  if (isProcessingLink) {
+    return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Card className="w-full max-w-sm">
+                <CardHeader>
+                    <CardTitle className="text-2xl">Verifying...</CardTitle>
+                    <CardDescription>
+                        Please wait while we verify your sign-in link.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="text-center text-muted-foreground">You will be redirected shortly.</div>
+                </CardContent>
+            </Card>
+        </div>
+    )
+  }
+
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-background">
