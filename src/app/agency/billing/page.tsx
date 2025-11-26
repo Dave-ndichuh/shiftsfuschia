@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, writeBatch, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { Client, Timesheet, Worker, Invoice, Task } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { v4 as uuidv4 } from 'uuid';
@@ -73,7 +73,7 @@ export default function BillingPage() {
     const clientTaskIds = tasks.filter(t => t.clientId === selectedClientId).map(t => t.id);
 
     return allTimesheets.filter(ts => 
-      clientTaskIds.includes(ts.taskId) && !ts.invoiced
+      clientTaskIds.includes(ts.taskId) && !ts.invoiced && ts.approved
     );
   }, [allTimesheets, selectedClientId, tasks]);
   
@@ -172,7 +172,7 @@ export default function BillingPage() {
         <Card>
           <CardHeader>
             <CardTitle>Generate Invoice</CardTitle>
-            <CardDescription>Select a client to view uninvoiced timesheets and generate a new invoice.</CardDescription>
+            <CardDescription>Select a client to view approved, uninvoiced timesheets and generate a new invoice.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
              <Select onValueChange={(value) => {setSelectedClientId(value); setSelectedTimesheetIds([]);}} >

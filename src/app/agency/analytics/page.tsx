@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { AreaChart, BarChart, FileText, Hourglass, Star } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { Bar, BarChart as RechartsBarChart, Line, Area, AreaChart as RechartsAreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { Bar, BarChart as RechartsBarChart, Area, AreaChart as RechartsAreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Client, Feedback, Invoice, Timesheet } from '@/lib/types';
 import { collection } from 'firebase/firestore';
