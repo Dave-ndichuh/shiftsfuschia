@@ -39,16 +39,7 @@ export function Header({ role = "agency" }: { role?: string }) {
     }
   };
 
-  const getSignupText = () => {
-    switch (role) {
-      case "worker":
-        return "Worker Signup";
-      case "client":
-        return "Client Signup";
-      default:
-        return "Agency Signup";
-    }
-  };
+  const showSignup = role === 'agency';
 
   return (
     <header
@@ -83,9 +74,16 @@ export function Header({ role = "agency" }: { role?: string }) {
             <Button variant="ghost" onClick={() => router.push("/login")}>
               {getLoginText()}
             </Button>
-            <Button variant="accent" onClick={() => router.push("/signup")}>
-              {getSignupText()}
-            </Button>
+            {showSignup && (
+              <Button variant="accent" onClick={() => router.push("/signup")}>
+                Agency Signup
+              </Button>
+            )}
+            {!showSignup && (
+                 <div className="text-sm text-muted-foreground">
+                  (By invitation only)
+                </div>
+            )}
           </div>
           <div className="flex items-center md:hidden">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
@@ -121,7 +119,7 @@ export function Header({ role = "agency" }: { role?: string }) {
                       </Link>
                     ))}
                   </nav>
-                  <div className="mt-auto space-y-2 border-t pt-4">
+                  <div className="mt-auto space-y-4 border-t pt-4">
                     <Button
                       variant="outline"
                       className="w-full"
@@ -132,16 +130,23 @@ export function Header({ role = "agency" }: { role?: string }) {
                     >
                       {getLoginText()}
                     </Button>
-                    <Button
-                      variant="accent"
-                      className="w-full"
-                      onClick={() => {
-                        router.push("/signup");
-                        setIsMobileMenuOpen(false);
-                      }}
-                    >
-                      {getSignupText()}
-                    </Button>
+                    {showSignup && (
+                        <Button
+                          variant="accent"
+                          className="w-full"
+                          onClick={() => {
+                            router.push("/signup");
+                            setIsMobileMenuOpen(false);
+                          }}
+                        >
+                          Agency Signup
+                        </Button>
+                    )}
+                     {!showSignup && (
+                        <p className="text-sm text-center text-muted-foreground">
+                            Worker and Client access is by invitation only.
+                        </p>
+                    )}
                   </div>
                 </div>
               </SheetContent>
