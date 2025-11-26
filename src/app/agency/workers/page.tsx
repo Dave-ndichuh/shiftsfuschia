@@ -21,7 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, doc, setDoc, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, query, where } from 'firebase/firestore';
 import { Worker, Feedback, Certification } from '@/lib/types';
 import { PlusCircle, Star, Award, BadgeCheck } from 'lucide-react';
 import { getAuth, sendSignInLinkToEmail } from 'firebase/auth';
@@ -33,6 +33,8 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export default function WorkerManagementPage() {
@@ -88,8 +90,8 @@ export default function WorkerManagementPage() {
   } = useCollection<Feedback>(feedbackCollection);
 
   const workerCertsQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedWorker) return null;
-    return query(certificationsCollection!, where('workerId', '==', selectedWorker.id));
+    if (!firestore || !selectedWorker || !certificationsCollection) return null;
+    return query(certificationsCollection, where('workerId', '==', selectedWorker.id));
   }, [firestore, selectedWorker, certificationsCollection]);
 
   const { data: certifications } = useCollection<Certification>(workerCertsQuery);
@@ -136,43 +138,41 @@ export default function WorkerManagementPage() {
       skills: newWorker.skills.split(',').map(s => s.trim()).filter(Boolean),
       hourlyRate: Number(newWorker.hourlyRate) || 0,
     };
+    
+    const workerRef = doc(workersCollection, workerId);
 
-    try {
-      await setDoc(doc(workersCollection, workerId), workerData);
-      
-      const auth = getAuth();
-      const actionCodeSettings = {
-        url: `${window.location.origin}/login`,
-        handleCodeInApp: true,
-      };
+    setDoc(workerRef, workerData).then(async () => {
+       const auth = getAuth();
+        const actionCodeSettings = {
+            url: `${window.location.origin}/login`,
+            handleCodeInApp: true,
+        };
+        await sendSignInLinkToEmail(auth, newWorker.email, actionCodeSettings);
+        window.localStorage.setItem('emailForSignIn', newWorker.email);
 
-      await sendSignInLinkToEmail(auth, newWorker.email, actionCodeSettings);
-      window.localStorage.setItem('emailForSignIn', newWorker.email);
+        toast({
+            title: "Worker Added & Invite Sent",
+            description: `An invitation email has been sent to ${newWorker.email}.`,
+        });
 
-      toast({
-        title: "Worker Added & Invite Sent",
-        description: `An invitation email has been sent to ${newWorker.email}.`,
-      });
-
-      setIsAddWorkerDialogOpen(false);
-      setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
-    } catch (error: any) {
-      console.error("Error adding worker or sending email:", error);
-      toast({
-        variant: "destructive",
-        title: "Failed to Add Worker",
-        description: error.message,
-      });
-    }
+        setIsAddWorkerDialogOpen(false);
+        setNewWorker({ firstName: '', lastName: '', email: '', phone: '', skills: '', hourlyRate: 0 });
+    }).catch(error => {
+         errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: workerRef.path,
+            operation: 'create',
+            requestResourceData: workerData
+        }));
+    });
   };
 
   const handleAddCertification = async () => {
-    if (!firestore || !user || !selectedWorker || !issueDate) {
+    if (!firestore || !user || !selectedWorker || !issueDate || !certificationsCollection) {
         toast({ variant: 'destructive', title: 'Missing Information', description: 'Please fill out all required fields.' });
         return;
     }
     const certId = uuidv4();
-    const certRef = doc(firestore, 'agencies', user.uid, 'certifications', certId);
+    const certRef = doc(certificationsCollection, certId);
 
     const newCertData: Certification = {
         id: certId,
@@ -184,18 +184,20 @@ export default function WorkerManagementPage() {
         expirationDate: expirationDate ? format(expirationDate, 'yyyy-MM-dd') : undefined,
     };
 
-    try {
-        await setDoc(certRef, newCertData);
+    setDoc(certRef, newCertData).then(() => {
         toast({ title: 'Certification Added', description: `Added '${newCertData.name}' for ${selectedWorker.firstName}.` });
         // Reset form
         setNewCertification({ name: '', issuingOrganization: '' });
         setIssueDate(undefined);
         setExpirationDate(undefined);
 
-    } catch (error: any) {
-        console.error("Error adding certification: ", error);
-        toast({ variant: 'destructive', title: 'Error', description: error.message });
-    }
+    }).catch(error => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: certRef.path,
+            operation: 'create',
+            requestResourceData: newCertData
+        }));
+    });
   };
 
   const renderStars = (rating: number | undefined) => {
@@ -322,14 +324,15 @@ export default function WorkerManagementPage() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Certifications for {selectedWorker?.firstName} {selectedWorker?.lastName}</DialogTitle>
+             <DialogDescription>View existing certifications or add a new one.</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-8">
+          <div className="grid md:grid-cols-2 gap-8 pt-4">
               <div>
-                <h3 className="font-semibold mb-4">Existing Certifications</h3>
+                <h3 className="font-semibold mb-4 text-foreground">Existing Certifications</h3>
                 {certifications && certifications.length > 0 ? (
                     <div className="space-y-3">
                         {certifications.map(cert => (
-                            <div key={cert.id} className="p-3 rounded-lg border bg-secondary/50">
+                            <div key={cert.id} className="p-3 rounded-lg border bg-muted/50">
                                 <p className="font-semibold flex items-center gap-2"><BadgeCheck className="text-primary h-4 w-4"/> {cert.name}</p>
                                 <p className="text-sm text-muted-foreground">Issued by: {cert.issuingOrganization}</p>
                                 <p className="text-sm text-muted-foreground">Issued on: {format(new Date(cert.issueDate), 'PPP')}</p>
@@ -338,19 +341,19 @@ export default function WorkerManagementPage() {
                         ))}
                     </div>
                 ) : (
-                    <p className="text-sm text-muted-foreground">No certifications found for this worker.</p>
+                    <p className="text-sm text-muted-foreground mt-2">No certifications found for this worker.</p>
                 )}
               </div>
               <div>
-                <h3 className="font-semibold mb-4">Add New Certification</h3>
+                <h3 className="font-semibold mb-4 text-foreground">Add New Certification</h3>
                 <div className="space-y-4">
                     <div>
                         <Label htmlFor="certName">Certification Name</Label>
-                        <Input id="certName" value={newCertification.name} onChange={e => setNewCertification({...newCertification, name: e.target.value})} />
+                        <Input id="certName" value={newCertification.name} onChange={e => setNewCertification({...newCertification, name: e.target.value})} placeholder="e.g. Certified Nursing Assistant"/>
                     </div>
                     <div>
                         <Label htmlFor="certOrg">Issuing Organization</Label>
-                        <Input id="certOrg" value={newCertification.issuingOrganization} onChange={e => setNewCertification({...newCertification, issuingOrganization: e.target.value})} />
+                        <Input id="certOrg" value={newCertification.issuingOrganization} onChange={e => setNewCertification({...newCertification, issuingOrganization: e.target.value})} placeholder="e.g. State Board of Nursing" />
                     </div>
                     <div>
                         <Label>Issue Date</Label>
@@ -373,7 +376,7 @@ export default function WorkerManagementPage() {
                                     {expirationDate ? format(expirationDate, "PPP") : <span>Pick a date</span>}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={expirationDate} onSelect={setExpirationDate} initialFocus /></PopoverContent>
+                            <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={expirationDate} onSelect={setExpirationDate} /></PopoverContent>
                         </Popover>
                     </div>
                     <Button onClick={handleAddCertification}>Add Certification</Button>
@@ -410,7 +413,7 @@ export default function WorkerManagementPage() {
                 <TableCell>{worker.phone}</TableCell>
                 <TableCell>${worker.hourlyRate?.toFixed(2) ?? 'N/A'}</TableCell>
                 <TableCell>
-                    <div className="flex gap-1 flex-wrap">
+                    <div className="flex gap-1 flex-wrap max-w-xs">
                         {worker.skills?.map(skill => <Badge key={skill} variant="secondary">{skill}</Badge>)}
                     </div>
                 </TableCell>
@@ -418,7 +421,7 @@ export default function WorkerManagementPage() {
                 <TableCell>
                     <Button variant="outline" size="sm" onClick={() => handleOpenCertDialog(worker)}>
                         <Award className="mr-2 h-4 w-4" />
-                        View Certs
+                        Certs
                     </Button>
                 </TableCell>
               </TableRow>
