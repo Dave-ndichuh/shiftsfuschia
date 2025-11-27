@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -171,11 +172,11 @@ export default function LoginPage() {
     <div className="flex h-screen w-full items-center justify-center bg-background">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">Login</CardTitle>
+          <CardTitle className="text-2xl">Worker & Client Login</CardTitle>
           <CardDescription>
             {emailLinkMode
-              ? "Confirm your email to complete sign-in."
-              : "Enter your email below to login to your account."}
+              ? "Confirm your email to complete sign-in from your invitation."
+              : "Use this page to log in if you are a worker or client."}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
@@ -226,10 +227,10 @@ export default function LoginPage() {
             <Button className="w-full" type="submit">
               {emailLinkMode ? "Complete Sign-In" : "Sign in"}
             </Button>
-            <div className="mt-4 text-center text-sm">
-              Don&apos;t have an account?{' '}
-              <Link href="/signup" className="underline">
-                Sign up
+             <div className="mt-4 text-center text-sm">
+              Are you an agency?{' '}
+              <Link href="/agency/login" className="underline">
+                Agency Login
               </Link>
             </div>
           </CardFooter>

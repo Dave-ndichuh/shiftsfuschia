@@ -28,6 +28,10 @@ export function Header({ role = "agency" }: { role?: string }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const getLoginPath = () => {
+    return role === 'agency' ? '/agency/login' : '/login';
+  };
+  
   const getLoginText = () => {
     switch (role) {
       case "worker":
@@ -70,16 +74,15 @@ export function Header({ role = "agency" }: { role?: string }) {
               </Link>
             ))}
           </nav>
-          <div className="hidden md:flex items-center space-x-2">
-            <Button variant="ghost" onClick={() => router.push("/login")}>
+          <div className="hidden md:flex items-center space-x-4">
+            <Button variant="ghost" onClick={() => router.push(getLoginPath())}>
               {getLoginText()}
             </Button>
-            {showSignup && (
+            {showSignup ? (
               <Button variant="accent" onClick={() => router.push("/signup")}>
                 Agency Signup
               </Button>
-            )}
-            {!showSignup && (
+            ) : (
                  <div className="text-sm text-muted-foreground">
                   (By invitation only)
                 </div>
@@ -124,13 +127,13 @@ export function Header({ role = "agency" }: { role?: string }) {
                       variant="outline"
                       className="w-full"
                       onClick={() => {
-                        router.push("/login");
+                        router.push(getLoginPath());
                         setIsMobileMenuOpen(false);
                       }}
                     >
                       {getLoginText()}
                     </Button>
-                    {showSignup && (
+                    {showSignup ? (
                         <Button
                           variant="accent"
                           className="w-full"
@@ -141,8 +144,7 @@ export function Header({ role = "agency" }: { role?: string }) {
                         >
                           Agency Signup
                         </Button>
-                    )}
-                     {!showSignup && (
+                    ) : (
                         <p className="text-sm text-center text-muted-foreground">
                             Worker and Client access is by invitation only.
                         </p>
