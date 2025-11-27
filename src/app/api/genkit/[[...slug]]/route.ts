@@ -1,5 +1,5 @@
 // src/app/api/genkit/[[...slug]]/route.ts
-import { genkitNextHandler } from '@genkit-ai/next';
+import { genkitNextHandler } from '@genkit-ai/next/plugin';
 import { defineFlows } from '@/ai/dev';
 
 // This initializes your Genkit flows
